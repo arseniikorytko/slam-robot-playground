@@ -20,6 +20,7 @@ export class StatsBar {
     const status = isPlaying || isFinished ? robot.status : hasStarted ? "paused" : "ready";
 
     element("stat-status").textContent = status[0].toUpperCase() + status.slice(1);
+    element("stat-status").classList.toggle("good", isFinished);
     // Round down, so it never says 100% too early.
     element("stat-explored").textContent = `${Math.floor(this.explored * 100)}%`;
     element("stat-time").textContent = formatTime(simulator.time);

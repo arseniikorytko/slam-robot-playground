@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Draw a building, then watch a robot explore it blind and draw its own map." />
     <title>Can you break this robot?</title>
+    <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
@@ -22,7 +23,7 @@
         <canvas id="world-canvas"></canvas>
         <div class="toolbar">
           <div class="button-group">
-            <button data-tool="draw" aria-pressed="true" title="Hold Shift for a straight line">Draw wall</button>
+            <button data-tool="draw" aria-pressed="true">Draw wall</button>
             <button data-tool="erase" aria-pressed="false">Erase</button>
             <button data-tool="place-robot" aria-pressed="false">Place robot</button>
           </div>
@@ -69,6 +70,10 @@
       <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
       <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
     </dl>
+
+    <p class="tip">
+      Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving.
+    </p>
 
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
