@@ -61,7 +61,7 @@ with it before starting Stage 2.
 - Keep this file up to date so a new session can continue.
 
 ## Commands
-- `npm run dev` website, `npm test` tests (about 5 s), `npm run build` type check + build
+- `npm run dev` website, `npm test` tests (10-20 s), `npm run build` type check + build
 - `npm run headless -- buildings/test/*.json [--seed 2] [--map] [--max-time 600]`
 
 ## How the code fits together
@@ -85,6 +85,8 @@ with it before starting Stage 2.
   a smaller reflex margin crashes, a smaller planner margin makes the robot freeze.
   So it refuses gaps with less than 2 cm to spare per side (scoring still counts them).
 - Shortcuts across the path must measure the real distance to walls, not just check cells.
+- In tight diagonal gaps the robot may stand up to 4 cm off a cell's middle
+  (`spotIn` in driveSpace.ts). Checking only the middle made it refuse wide enough gaps.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -98,5 +100,7 @@ Stage 1:
 - [x] 5. A* path planning + tests
 - [x] 6. Self-driving, emergency stop, controls + tests
 - [x] 7. Headless mode
-- [ ] 8. robot-tester: rounds 1 and 2 done and fixed, final round running
+- [x] 8. robot-tester: three rounds done, everything found is fixed
 - [x] 9. Polish and README (GIF still to be recorded)
+
+**Stage 1 is done. Waiting for the user to play with it and approve Stage 2.**

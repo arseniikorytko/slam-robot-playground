@@ -1,5 +1,5 @@
 import { distanceBetween, type Pose } from "../shared/geometry.ts";
-import { cellAt, cellCenter, cellIndex, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellIndex, type GridShape } from "../shared/grid.ts";
 import { TICK_SECONDS, type DriveCommand, type SensorReadings } from "../shared/robotInterface.ts";
 import { DriveSpace } from "./driveSpace.ts";
 import { EmergencyStop } from "./emergencyStop.ts";
@@ -92,7 +92,7 @@ export class Robot {
   }
 
   private hasArrived(path: Path): boolean {
-    return distanceBetween(this.pose, cellCenter(this.map.shape, path[path.length - 1])) < 0.01;
+    return distanceBetween(this.pose, this.space.spotIn(path[path.length - 1])) < 0.01;
   }
 
   private currentCell(): number {

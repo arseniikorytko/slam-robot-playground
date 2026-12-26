@@ -1,5 +1,5 @@
 import { distanceBetween, type Point } from "../shared/geometry.ts";
-import { cellAt, cellCount, cellFromIndex, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCenter, cellCount, cellFromIndex, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import type { OccupancyMap } from "./occupancyMap.ts";
 
@@ -10,6 +10,8 @@ import type { OccupancyMap } from "./occupancyMap.ts";
 const MIN_CLEARANCE = ROBOT_RADIUS + 0.02;
 /** Shortcuts across the path need a little more room, so they never cut a corner too closely. */
 const SHORTCUT_CLEARANCE = MIN_CLEARANCE + 0.01;
+/** Where the robot may stand inside a cell, compared to its middle: up to 4 cm in each direction. */
+const SHIFTS = [-0.04, 0, 0.04];
 /** Beyond this distance, walls no longer matter to the planner. */
 const COMFORTABLE_CLEARANCE = 0.5;
 /** How strongly the robot prefers the middle of a corridor over hugging a wall. */
@@ -24,6 +26,8 @@ export class DriveSpace {
   private readonly map: OccupancyMap;
   /** Distance from each cell's centre to the nearest known wall, in metres. */
   private readonly clearance: Float32Array;
+  /** Places to stand that are not in the middle of their cell. Null: the robot doesn't fit there. */
+  private readonly shiftedSpots = new Map<number, Point | null>();
 
   constructor(map: OccupancyMap) {
     this.map = map;
@@ -32,47 +36,86 @@ export class DriveSpace {
   }
 
   isDrivable(index: number): boolean {
-    return this.clearance[index] >= MIN_CLEARANCE && this.map.stateOf(index) === "free";
+    return this.map.stateOf(index) === "free" && (this.fitsInMiddle(index) || this.findShiftedSpot(index) !== null);
+  }
+
+  /** Where exactly the robot should stand in this cell: the middle, or slightly to the side in a tight gap. */
+  spotIn(index: number): Point {
+    const shifted = this.fitsInMiddle(index) ? null : this.findShiftedSpot(index);
+    return shifted ?? cellCenter(this.shape, index);
   }
 
   /** Can the robot move between two neighbouring cells? */
   canStep(from: number, to: number): boolean {
-    if (this.isDrivable(to)) return true;
+    if (this.isDrivable(to)) {
+      const isSimple = this.fitsInMiddle(from) && this.fitsInMiddle(to);
+      return isSimple || !this.isDrivable(from) || this.isLineClear(this.spotIn(from), this.spotIn(to), MIN_CLEARANCE);
+    }
     // If the robot is somehow too close to a wall, it may still move away from it.
     const isEscaping = !this.isDrivable(from) && this.clearance[to] > this.clearance[from];
     return isEscaping && this.map.stateOf(to) === "free";
   }
 
   /** Is there enough room for the robot everywhere along this straight line? */
-  isLineClear(from: Point, to: Point): boolean {
+  isLineClear(from: Point, to: Point, needed = SHORTCUT_CLEARANCE): boolean {
     const steps = Math.ceil(distanceBetween(from, to) / 0.02);
     for (let step = 0; step <= steps; step++) {
       const progress = steps === 0 ? 0 : step / steps;
       const point = { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
-      if (!this.isPointClear(point)) return false;
+      if (!this.isPointClear(point, needed)) return false;
     }
     return true;
   }
 
-  /** Measures from the exact point, not from the middle of its cell. */
-  private isPointClear(point: Point): boolean {
-    const { cellSize } = this.shape;
+  private fitsInMiddle(index: number): boolean {
+    return this.clearance[index] >= MIN_CLEARANCE;
+  }
+
+  /** The roomiest spot in a cell whose middle is too close to a wall, if the robot fits anywhere at all. */
+  private findShiftedSpot(index: number): Point | null {
+    const known = this.shiftedSpots.get(index);
+    if (known !== undefined) return known;
+
+    let best: Point | null = null;
+    let bestDistance = MIN_CLEARANCE;
+    const middle = cellCenter(this.shape, index);
+    for (const shiftY of SHIFTS) {
+      for (const shiftX of SHIFTS) {
+        const spot = { x: middle.x + shiftX, y: middle.y + shiftY };
+        const distance = this.distanceToWall(spot);
+        if (distance < bestDistance) continue;
+        best = spot;
+        bestDistance = distance;
+      }
+    }
+    this.shiftedSpots.set(index, best);
+    return best;
+  }
+
+  private isPointClear(point: Point, needed: number): boolean {
     const { column, row } = cellAt(this.shape, point);
     const index = cellIndex(this.shape, column, row);
     if (this.map.stateOf(index) !== "free") return false;
     // A point is at most this far from the middle of its cell, so often one look is enough.
-    if (this.clearance[index] >= SHORTCUT_CLEARANCE + cellSize * Math.SQRT1_2) return true;
+    if (this.clearance[index] >= needed + this.shape.cellSize * Math.SQRT1_2) return true;
+    return this.distanceToWall(point) >= needed;
+  }
 
-    const reach = Math.ceil(SHORTCUT_CLEARANCE / cellSize);
+  /** Measures from the exact point, not from the middle of its cell. Only looks at walls nearby. */
+  private distanceToWall(point: Point): number {
+    const { cellSize } = this.shape;
+    const { column, row } = cellAt(this.shape, point);
+    const reach = 3;
+    let nearest = reach * cellSize;
     for (let r = row - reach; r <= row + reach; r++) {
       for (let c = column - reach; c <= column + reach; c++) {
         if (!isInside(this.shape, c, r) || this.map.stateOf(cellIndex(this.shape, c, r)) !== "wall") continue;
         const gapX = Math.max(c * cellSize - point.x, 0, point.x - (c + 1) * cellSize);
         const gapY = Math.max(r * cellSize - point.y, 0, point.y - (r + 1) * cellSize);
-        if (Math.hypot(gapX, gapY) < SHORTCUT_CLEARANCE) return false;
+        nearest = Math.min(nearest, Math.hypot(gapX, gapY));
       }
     }
-    return true;
+    return nearest;
   }
 
   /** This cell or the neighbour that is furthest from any wall. */

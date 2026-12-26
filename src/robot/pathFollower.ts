@@ -1,5 +1,4 @@
 import { distanceBetween, normalizeAngle, type Point, type Pose } from "../shared/geometry.ts";
-import { cellCenter } from "../shared/grid.ts";
 import type { DriveCommand } from "../shared/robotInterface.ts";
 import type { DriveSpace } from "./driveSpace.ts";
 import type { Path } from "./pathPlanner.ts";
@@ -18,7 +17,7 @@ export function followPath(path: Path, pose: Pose, space: DriveSpace): DriveComm
   const turnRate = Math.max(-MAX_TURN_RATE, Math.min(MAX_TURN_RATE, angleToTarget * 5));
   if (Math.abs(angleToTarget) > TURN_ON_THE_SPOT_ANGLE) return { speed: 0, turnRate };
 
-  const goal = cellCenter(space.shape, path[path.length - 1]);
+  const goal = space.spotIn(path[path.length - 1]);
   const speedForGoal = 0.02 + 2 * distanceBetween(pose, goal); // arrive gently
   const speedForTurn = MAX_SPEED * (1 - Math.abs(angleToTarget) / TURN_ON_THE_SPOT_ANGLE);
   return { speed: Math.min(speedForTurn, speedForGoal), turnRate };
@@ -26,9 +25,9 @@ export function followPath(path: Path, pose: Pose, space: DriveSpace): DriveComm
 
 /** The furthest point on the path that is close by and can be reached in a straight line without cutting a corner. */
 function pickTarget(path: Path, pose: Pose, space: DriveSpace): Point {
-  let target = cellCenter(space.shape, path[Math.min(1, path.length - 1)]);
+  let target = space.spotIn(path[Math.min(1, path.length - 1)]);
   for (const index of path.slice(2)) {
-    const point = cellCenter(space.shape, index);
+    const point = space.spotIn(index);
     if (distanceBetween(pose, point) > LOOK_AHEAD || !space.isLineClear(pose, point)) break;
     target = point;
   }
