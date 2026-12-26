@@ -115,6 +115,7 @@ button:hover {
 }
 
 button:focus-visible,
+.highlight:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -125,12 +126,12 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
-/* Explains a button while the mouse is over it. Screen readers read the same text. */
-button[aria-description] {
+/* Explains something while the mouse is over it. Screen readers read the same text. */
+[aria-description] {
   position: relative;
 }
 
-button[aria-description]::after {
+[aria-description]::after {
   content: attr(aria-description);
   position: absolute;
   bottom: calc(100% + 8px);
@@ -139,7 +140,10 @@ button[aria-description]::after {
   width: 250px;
   padding: 8px 12px;
   line-height: 1.5;
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
+  white-space: normal;
   color: var(--text);
   background: #1a2233;
   border: 1px solid var(--accent);
@@ -151,8 +155,8 @@ button[aria-description]::after {
   transition: opacity 0.15s 0.2s, visibility 0.15s 0.2s;
 }
 
-button[aria-description]:hover::after,
-button[aria-description]:focus-visible::after {
+[aria-description]:hover::after,
+[aria-description]:focus-visible::after {
   opacity: 1;
   visibility: visible;
 }
@@ -373,6 +377,22 @@ button:disabled {
   font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.stats .highlight {
+  flex-basis: 150px;
+  background: #13302f;
+  border-color: var(--accent);
+  box-shadow: 0 0 18px rgba(55, 214, 192, 0.25);
+}
+
+.stats .highlight dt {
+  color: var(--accent);
+}
+
+.stats .highlight dd {
+  font-size: 22px;
+  line-height: 1.1;
 }
 
 .stats dd.bad {
