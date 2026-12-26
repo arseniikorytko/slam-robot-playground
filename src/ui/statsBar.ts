@@ -24,6 +24,7 @@ export class StatsBar {
     // Round down, so it never says 100% too early.
     element("stat-explored").textContent = `${Math.floor(this.score.explored * 100)}%`;
     element("stat-accuracy").textContent = hasStarted ? `${Math.floor(this.score.accuracy * 100)}%` : "–";
+    element("stat-recognized").textContent = String(robot.estimator.recognized.length);
     element("stat-error").textContent = `${positionError.toFixed(2)} m`;
     element("stat-time").textContent = formatTime(simulator.time);
     element("stat-distance").textContent = `${simulator.distanceDriven.toFixed(1)} m`;

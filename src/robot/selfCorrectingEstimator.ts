@@ -197,10 +197,13 @@ export class SelfCorrectingEstimator implements PositionEstimator {
   }
 }
 
-/** The robot doesn't know how slippery the floor is, so it only trusts its wheels roughly. */
+/**
+ * The robot doesn't know how slippery the floor is. But over a short distance even bad
+ * wheels are quite precise, and trusting them keeps laser noise out of the map.
+ */
 function certaintyOfWheels(distance: number, turn: number): Matrix3 {
-  const position = 0.005 + 0.03 * distance;
-  const heading = 0.005 + 0.06 * distance + 0.03 * Math.abs(turn);
+  const position = 0.002 + 0.015 * distance;
+  const heading = 0.002 + 0.04 * distance + 0.01 * Math.abs(turn);
   return diagonal(1 / position ** 2, 1 / position ** 2, 1 / heading ** 2);
 }
 

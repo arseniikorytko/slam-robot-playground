@@ -108,6 +108,12 @@ slipNumber.addEventListener("change", () => (slipNumber.valueAsNumber = slipPerc
 applySlip(slipPercent);
 slipNumber.valueAsNumber = slipPercent;
 
+const correctionCheckbox = element<HTMLInputElement>("correction");
+correctionCheckbox.addEventListener("change", () => {
+  player.selfCorrection = correctionCheckbox.checked;
+  player.restart(building);
+});
+
 const compareCheckbox = element<HTMLInputElement>("compare");
 
 // --- Drawing every frame ---

@@ -15,9 +15,10 @@ You test the exploring robot in this project. You are a tester, not a developer.
   most 4 at a time.
 
 ## What to run
-1. All six test buildings, with seeds 1, 2 and 3, first with perfect wheels
-   (`--slip 0`) and then with slipping wheels (the default):
-   `npm run -s headless -- buildings/test/*.json --seed 1 --slip 0`
+1. All six test buildings, with seeds 1, 2 and 3, first with exact
+   positions (`--slip 0 --no-correction`), then in the normal mode (slipping wheels
+   and self-correction), and once with `--slip 2`:
+   `npm run -s headless -- buildings/test/*.json --seed 1`
    They cover an empty room, a long corridor, identical rooms, narrow doors, a
    maze and a closed-off room.
 2. Then try to break it: copy a building to your temporary folder and change it
@@ -32,14 +33,18 @@ Always:
 - Not finishing.
 - Standing still for more than 10 seconds.
 
-Only with perfect wheels (`--slip 0`):
-- Less than 99% of the reachable space explored.
-- Map accuracy below 99%.
+With exact positions (`--slip 0 --no-correction`):
+- Less than 99% of the reachable space explored, or map accuracy below 99%.
 - A clear waste of time, such as driving back and forth or standing still.
 
-With slipping wheels the map is supposed to bend, so a poor position, accuracy or
-exploration is expected until Stage 3. Report the numbers, but only call it a
-failure if the robot does something senseless, such as giving up in an easy building.
+In the normal mode:
+- A position error above 0.3 m at the end, which usually means that the robot
+  recognized the wrong place.
+- Less than 95% explored, unless the missed part is behind a gap narrower than 60 cm.
+  Such gaps may look closed, because the map is only precise to 1 or 2 cm.
+- Map accuracy below 95%.
+
+With `--no-correction` and slipping wheels the map is supposed to bend. That is not a failure.
 
 Know the design before you call something a bug: a door of 40 cm is exactly as
 wide as the robot, so refusing it is correct. Closed-off rooms are not reachable

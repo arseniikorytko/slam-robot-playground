@@ -18,6 +18,8 @@ export const COLORS = {
   crash: "#ff6b81",
   robot: "#37d6c0",
   ghost: "#ffd166",
+  breadcrumb: "rgba(94, 234, 212, 0.75)",
+  recognized: "rgba(134, 239, 172, 0.35)",
   realWall: "rgba(255, 255, 255, 0.5)",
   robotNose: "#0b0f17",
 };

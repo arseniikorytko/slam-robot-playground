@@ -18,6 +18,8 @@ export class MissionPlayer {
   isPlaying = false;
   /** 1 is real time, 2 is twice as fast. */
   speed = 1;
+  /** Takes effect at the next restart. */
+  selfCorrection = true;
   private wheelSlip = DEFAULT_WHEEL_SLIP;
   /** Where the robot believes it has been. */
   trail: Point[] = [];
@@ -33,7 +35,7 @@ export class MissionPlayer {
   }
 
   restart(building: Building): void {
-    this.mission = new Mission(building, { wheelSlip: this.wheelSlip });
+    this.mission = new Mission(building, { wheelSlip: this.wheelSlip, selfCorrection: this.selfCorrection });
     this.before = this.after = this.readPoses();
     this.isPlaying = false;
     this.trail = [];

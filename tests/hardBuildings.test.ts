@@ -6,14 +6,22 @@ import { describe, expect, it } from "vitest";
 const run = promisify(execFile);
 const PROJECT = new URL("..", import.meta.url);
 
-// These run through headless mode, each in its own process, so several can run at once.
+/** Runs headless mode in its own process, so several can run at once. Throws if the robot crashed or didn't finish. */
+async function runHeadless(file: string, ...options: string[]): Promise<string> {
+  const args = ["src/headless/run.ts", `buildings/hard/${file}`, "--max-time", "1200", ...options];
+  return (await run("node", args, { cwd: PROJECT })).stdout;
+}
+
 describe.concurrent("hard buildings that once broke the robot", () => {
   for (const file of readdirSync(new URL("buildings/hard/", PROJECT))) {
-    it(file, { timeout: 60_000 }, async () => {
-      const args = ["src/headless/run.ts", `buildings/hard/${file}`, "--max-time", "1200", "--slip", "0"];
-      const { stdout } = await run("node", args, { cwd: PROJECT }); // throws if the robot crashed or didn't finish
-      const explored = Number(stdout.match(/Explored\s+([\d.]+)%/)?.[1]);
-      expect(explored).toBeGreaterThan(99);
+    it(`${file}: explored completely with an exact position`, { timeout: 60_000 }, async () => {
+      const output = await runHeadless(file, "--slip", "0", "--no-correction");
+      expect(Number(output.match(/Explored\s+([\d.]+)%/)?.[1])).toBeGreaterThan(99);
+    });
+
+    // Some gaps have only 2 cm to spare, so they can look closed here. That is allowed.
+    it(`${file}: no crash with slipping wheels`, { timeout: 60_000 }, async () => {
+      await runHeadless(file);
     });
   }
 });

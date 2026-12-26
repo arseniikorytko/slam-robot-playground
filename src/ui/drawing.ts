@@ -2,6 +2,7 @@ import type { Point, Pose } from "../shared/geometry.ts";
 import { cellIndex, isInside, leftOf, topOf } from "../shared/grid.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
+import type { Link } from "../robot/poseGraph.ts";
 import type { Building } from "../sim/building.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 import { COLORS } from "./theme.ts";
@@ -163,4 +164,24 @@ export function drawRealWalls({ context }: CanvasSurface, { shape, walls }: Buil
   context.strokeStyle = COLORS.realWall;
   context.lineWidth = 0.03;
   context.stroke();
+}
+
+/** The robot's breadcrumbs as dots, with lines between those that show the same place. */
+export function drawBreadcrumbs({ context }: CanvasSurface, crumbs: Point[], recognized: readonly Link[]): void {
+  context.strokeStyle = COLORS.recognized;
+  context.lineWidth = 0.02;
+  context.beginPath();
+  for (const { from, to } of recognized) {
+    if (!crumbs[from] || !crumbs[to]) continue;
+    context.moveTo(crumbs[from].x, crumbs[from].y);
+    context.lineTo(crumbs[to].x, crumbs[to].y);
+  }
+  context.stroke();
+
+  context.fillStyle = COLORS.breadcrumb;
+  for (const { x, y } of crumbs) {
+    context.beginPath();
+    context.arc(x, y, 0.04, 0, Math.PI * 2);
+    context.fill();
+  }
 }

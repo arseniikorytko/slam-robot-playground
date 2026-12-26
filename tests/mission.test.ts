@@ -29,8 +29,8 @@ describe("mission with perfect wheels", () => {
     expect(score.accuracy).toBeGreaterThan(0.99);
   });
 
-  it("knows exactly where it is when the wheels never slip", () => {
-    const mission = new Mission(twoRooms(), { wheelSlip: 0 });
+  it("knows exactly where it is by only counting wheel turns", () => {
+    const mission = new Mission(twoRooms(), { wheelSlip: 0, selfCorrection: false });
     for (let tick = 0; tick < 1000; tick++) {
       mission.tick();
       expect(mission.positionError).toBeCloseTo(0, 6);
@@ -65,8 +65,18 @@ describe("mission with perfect wheels", () => {
 });
 
 describe("mission with slipping wheels", () => {
-  it("still finishes without crashing, but loses track of its position", () => {
-    const mission = explore(twoRooms(), { wheelSlip: 0.02 });
+  it("knows where it is when it corrects itself, and draws a good map", () => {
+    const { isFinished, simulator, robot, positionError } = explore(twoRooms(), { wheelSlip: 0.02 });
+    const score = scoreMap(simulator.building, robot.map, simulator.truePose);
+    expect(isFinished).toBe(true);
+    expect(simulator.crashes).toEqual([]);
+    expect(positionError).toBeLessThan(0.05);
+    expect(score.explored).toBeGreaterThan(0.99);
+    expect(score.accuracy).toBeGreaterThan(0.95);
+  });
+
+  it("loses track of its position without self-correction, but still finishes without crashing", () => {
+    const mission = explore(twoRooms(), { wheelSlip: 0.02, selfCorrection: false });
     expect(mission.isFinished).toBe(true);
     expect(mission.simulator.crashes).toEqual([]);
     expect(mission.positionError).toBeGreaterThan(0.05);
@@ -75,7 +85,12 @@ describe("mission with slipping wheels", () => {
   it("survives believing that it is far outside its own map", () => {
     const building = twoRooms();
     const simulator = new Simulator(building, 1);
-    const veryLost: PositionEstimator = { breadcrumbs: [], recognized: [], corrections: 0, update: () => ({ x: -50, y: 90, heading: 1 }) };
+    const veryLost: PositionEstimator = {
+      update: () => ({ x: -50, y: 90, heading: 1 }),
+      breadcrumbs: [],
+      recognized: [],
+      corrections: 0,
+    };
     const robot = new Robot(building.shape, building.robotStart, veryLost);
     for (let tick = 0; tick < 200; tick++) simulator.move(robot.think(simulator.readSensors()));
     expect(robot.status).toBe("finished");

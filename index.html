@@ -63,6 +63,7 @@
             <input id="speed" type="range" min="0" max="5" step="1" value="2" />
             <output id="speed-label" for="speed"></output>
           </label>
+          <label class="checkbox" title="Changing this starts over."><input id="correction" type="checkbox" checked /> Self-correction</label>
           <label class="checkbox"><input id="compare" type="checkbox" /> Show the real walls</label>
         </div>
       </section>
@@ -74,13 +75,15 @@
       <div><dt>Simulated time</dt><dd id="stat-time"></dd></div>
       <div><dt>Distance</dt><dd id="stat-distance"></dd></div>
       <div><dt>Position error</dt><dd id="stat-error"></dd></div>
+      <div><dt>Places recognized</dt><dd id="stat-recognized"></dd></div>
       <div><dt>Map accuracy</dt><dd id="stat-accuracy"></dd></div>
       <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
       <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
     </dl>
 
     <p class="tip">
-      The dashed ghost is where the robot <em>thinks</em> it is. Its wheels slip, so its guess drifts and its map bends.
+      The dashed ghost is where the robot <em>thinks</em> it is. Its wheels slip, but it drops breadcrumbs (dots) and corrects its whole map when it recognizes one (green lines).
+      Switch off <em>Self-correction</em> to see the map bend.
       <br />
       Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving,
       but it only notices changes that its laser can see. Press Reset for a fresh start.
