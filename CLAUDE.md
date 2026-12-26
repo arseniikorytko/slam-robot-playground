@@ -60,7 +60,33 @@ with it before starting Stage 2.
 - Show a short plan and wait for an OK before each new stage.
 - Keep this file up to date so a new session can continue.
 
+## Commands
+- `npm run dev` website, `npm test` tests (about 5 s), `npm run build` type check + build
+- `npm run headless -- buildings/test/*.json [--seed 2] [--map] [--max-time 600]`
+
+## How the code fits together
+- `src/shared/robotInterface.ts` is the only link between robot and world: sensor
+  readings in, drive command out. 20 ticks per simulated second.
+- `src/sim/mission.ts` joins simulator + robot. The website (`src/ui/missionPlayer.ts`)
+  and headless mode (`src/headless/run.ts`) both run it, so results are the same.
+- `src/robot/robot.ts` is the brain's main loop. `tests/robotIndependence.test.ts`
+  fails if anything in `src/robot/` imports the simulator.
+- **Stage 2 starts here:** add wheel slip in `Simulator.readSensors()`. The robot
+  already works out its position only from the wheels, so it will drift by itself.
+- **Stage 3 starts here:** write a new `PositionEstimator` (`src/robot/positionEstimator.ts`).
+- Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.
+
+## Lessons from testing (don't undo these)
+- Beams that clip a corner must not vote for a wall: guessing made "phantom walls"
+  that blocked doors and kept the robot driving back and forth forever.
+- The emergency stop must also cover braking while turning. Checking only straight
+  ahead caused crashes.
+- One failed plan doesn't mean finished. Wait a moment and try again.
+- `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
+- New project agents only load when a session starts.
+
 ## Progress
+Stage 1:
 - [x] 1. Project setup
 - [x] 2. Real world: draw, erase, place robot, example building
 - [x] 3. Laser + tests
@@ -68,5 +94,5 @@ with it before starting Stage 2.
 - [x] 5. A* path planning + tests
 - [x] 6. Self-driving, emergency stop, controls + tests
 - [x] 7. Headless mode
-- [ ] 8. robot-tester subagent, fixes
-- [ ] 9. Polish and README
+- [ ] 8. robot-tester: round 1 done and fixed, round 2 running
+- [x] 9. Polish and README (GIF still to be recorded)
