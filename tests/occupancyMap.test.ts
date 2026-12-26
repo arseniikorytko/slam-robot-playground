@@ -47,6 +47,19 @@ describe("occupancy map", () => {
     expect(stateAt(map, 100)).toBe("free");
   });
 
+  it("does not invent walls behind a corner that beams only just clip", () => {
+    const building = emptyBuilding();
+    addWall(building, 90, 50, 1, 1); // a single pillar, seen from many places
+    const map = new OccupancyMap(PLOT);
+    const random = createRandom(1);
+    for (let i = 0; i < 400; i++) {
+      const pose = { x: 7.5 + (i % 20) * 0.053, y: 4.03 + Math.floor(i / 20) * 0.031, heading: i };
+      map.addScan(pose, scanWithLaser(building, pose, random));
+      const phantoms = [...building.walls.keys()].filter((c) => map.stateOf(c) === "wall" && !building.walls[c]);
+      expect(phantoms).toEqual([]);
+    }
+  });
+
   it("matches the real building when given noisy scans", () => {
     const building = emptyBuilding();
     addWall(building, 60, 40, 40, 2);
