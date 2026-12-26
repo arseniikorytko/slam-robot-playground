@@ -1,15 +1,19 @@
-import type { OccupancyMap } from "../robot/occupancyMap.ts";
-import type { Pose } from "../shared/geometry.ts";
+import type { CellState } from "../robot/occupancyMap.ts";
+import type { Robot } from "../robot/robot.ts";
+import type { Point, Pose } from "../shared/geometry.ts";
+import { cellCenter } from "../shared/grid.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 import { CellLayer } from "./cellLayer.ts";
-import { drawMetreGrid, drawRobot } from "./drawing.ts";
+import { drawMetreGrid, drawPath, drawRobot, drawTrail } from "./drawing.ts";
 import { COLORS, type Rgb } from "./theme.ts";
 
-const CELL_COLORS: Record<string, Rgb> = {
+const CELL_COLORS: Record<CellState, Rgb> = {
   unknown: COLORS.unknown,
   free: COLORS.mapFree,
   wall: COLORS.mapWall,
 };
+/** How quickly a newly discovered cell fades in. */
+const FADE = 0.15;
 
 /** Draws the right panel: only what the robot itself knows or believes. */
 export class MapView {
@@ -21,10 +25,12 @@ export class MapView {
     this.cells = new CellLayer(surface.shape, COLORS.unknown);
   }
 
-  draw(map: OccupancyMap, believedPose: Pose): void {
+  draw({ map, path }: Robot, believedPose: Pose, trail: Point[]): void {
     this.surface.beginFrame();
-    this.cells.draw(this.surface, (index) => CELL_COLORS[map.stateOf(index)], 0.15);
+    this.cells.draw(this.surface, (index) => CELL_COLORS[map.stateOf(index)], FADE);
     drawMetreGrid(this.surface);
+    drawTrail(this.surface, [...trail, believedPose]);
+    if (path) drawPath(this.surface, path.map((index) => cellCenter(map.shape, index)));
     drawRobot(this.surface, believedPose);
   }
 }

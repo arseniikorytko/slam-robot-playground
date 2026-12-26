@@ -1,44 +1,43 @@
 import exampleFile from "../../buildings/example.json";
-import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
-import { OccupancyMap } from "../robot/occupancyMap.ts";
 import { createRandom } from "../shared/random.ts";
-import { scanWithLaser } from "../sim/laser.ts";
+import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
+import { LASER, scanWithLaser } from "../sim/laser.ts";
 import { BuildingEditor, type Tool } from "./buildingEditor.ts";
 import { downloadBuilding, readBuilding } from "./buildingFiles.ts";
 import { CanvasSurface } from "./canvasSurface.ts";
+import { element } from "./dom.ts";
 import { MapView } from "./mapView.ts";
+import { MissionPlayer } from "./missionPlayer.ts";
+import { StatsBar } from "./statsBar.ts";
 import { WorldView } from "./worldView.ts";
 
-function element<T extends HTMLElement>(id: string): T {
-  return document.getElementById(id) as T;
-}
-
 let building = fromBuildingFile(exampleFile);
+const player = new MissionPlayer(building);
 
 const worldSurface = new CanvasSurface(element("world-canvas"), PLOT);
 const worldView = new WorldView(worldSurface);
-
 const mapView = new MapView(new CanvasSurface(element("map-canvas"), PLOT));
-let map = new OccupancyMap(PLOT);
+const statsBar = new StatsBar();
+
+// --- Drawing the building ---
 
 const editor = new BuildingEditor({
   surface: worldSurface,
   getBuilding: () => building,
-  getRobotPosition: () => building.robotStart,
-  onRobotPlaced: () => {},
+  getRobotPosition: () => player.mission.simulator.truePose,
+  onRobotPlaced: () => player.restart(building),
 });
 
 function useBuilding(next: Building): void {
   building = next;
-  map = new OccupancyMap(PLOT);
+  player.restart(building);
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
+const toolButtons = document.querySelectorAll<HTMLButtonElement>("[data-tool]");
+for (const button of toolButtons) {
   button.addEventListener("click", () => {
     editor.tool = button.dataset.tool as Tool;
-    for (const other of document.querySelectorAll("[data-tool]")) {
-      other.setAttribute("aria-pressed", String(other === button));
-    }
+    for (const other of toolButtons) other.setAttribute("aria-pressed", String(other === button));
   });
 }
 
@@ -59,13 +58,45 @@ filePicker.addEventListener("change", async () => {
   filePicker.value = ""; // so the same file can be opened again
 });
 
-const random = createRandom(1);
+// --- Running the robot ---
 
-function drawFrame(): void {
-  const scan = scanWithLaser(building, building.robotStart, random);
-  map.addScan(building.robotStart, scan);
-  worldView.draw(building, building.robotStart, scan);
-  mapView.draw(map, building.robotStart);
+const SPEEDS = [0.5, 1, 2, 4, 8, 16];
+const startButton = element<HTMLButtonElement>("start");
+const speedSlider = element<HTMLInputElement>("speed");
+
+startButton.addEventListener("click", () => (player.isPlaying = !player.isPlaying));
+element("reset").addEventListener("click", () => player.restart(building));
+
+function applySpeed(): void {
+  player.speed = SPEEDS[speedSlider.valueAsNumber];
+  element("speed-label").textContent = `${player.speed}x`;
+}
+speedSlider.addEventListener("input", applySpeed);
+applySpeed();
+
+// --- Drawing every frame ---
+
+// The beams on screen are drawn without noise and at the in-between position,
+// so they move smoothly. The robot gets its own, noisy scans.
+const DISPLAY_LASER = { ...LASER, noise: 0 };
+const displayRandom = createRandom(0);
+
+let lastFrameTime = performance.now();
+
+function drawFrame(now: number): void {
+  // After switching tabs, don't try to catch up on all the missed time.
+  const elapsedSeconds = Math.min(Math.max(now - lastFrameTime, 0) / 1000, 0.1);
+  lastFrameTime = now;
+  player.advance(elapsedSeconds);
+
+  const { mission, smoothPoses, trail, isPlaying } = player;
+  const beams = scanWithLaser(building, smoothPoses.real, displayRandom, DISPLAY_LASER);
+  worldView.draw(mission.simulator, smoothPoses.real, beams);
+  mapView.draw(mission.robot, smoothPoses.believed, trail);
+  statsBar.update(mission, isPlaying);
+
+  startButton.textContent = isPlaying ? "Pause" : "Start";
+  startButton.disabled = mission.isFinished;
   requestAnimationFrame(drawFrame);
 }
 requestAnimationFrame(drawFrame);

@@ -59,11 +59,15 @@ header p {
 }
 
 h2 {
+  flex-shrink: 0;
   margin: 0;
   font-size: 15px;
 }
 
 .panel-title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--muted);
 }
@@ -119,6 +123,105 @@ input:focus-visible {
 button[aria-pressed="true"] {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+button.primary {
+  min-width: 84px;
+  font-weight: 600;
+  color: var(--background);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.primary:hover {
+  background: #5ce6d3;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.speed input {
+  width: 130px;
+  accent-color: var(--accent);
+}
+
+.speed output {
+  width: 32px;
+  color: var(--text);
+}
+
+.legend {
+  flex-shrink: 0;
+  display: flex;
+  gap: 14px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend li::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1px solid #33405a;
+  border-radius: 3px;
+}
+
+/* These match the map colors in theme.ts. */
+.legend .unknown::before {
+  background: rgb(11, 15, 23);
+}
+
+.legend .free::before {
+  background: rgb(29, 52, 79);
+}
+
+.legend .wall::before {
+  background: rgb(255, 184, 92);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.stats div {
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.stats dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats dd.bad {
+  color: #ff6b81;
 }
 
 @media (max-width: 800px) {

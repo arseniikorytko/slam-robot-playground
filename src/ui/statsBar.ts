@@ -1,0 +1,36 @@
+import type { Mission } from "../sim/mission.ts";
+import { scoreMap } from "../sim/scoring.ts";
+import { element } from "./dom.ts";
+
+/** Scoring looks at the whole building, so do it only a few times per second. */
+const SCORE_INTERVAL_MS = 250;
+
+/** The row of numbers below the panels. */
+export class StatsBar {
+  private explored = 0;
+  private nextScoreAt = 0;
+
+  update({ robot, simulator, isFinished }: Mission, isPlaying: boolean): void {
+    const now = performance.now();
+    if (now >= this.nextScoreAt) {
+      this.explored = scoreMap(simulator.building, robot.map, simulator.truePose).explored;
+      this.nextScoreAt = now + SCORE_INTERVAL_MS;
+    }
+    const hasStarted = simulator.time > 0;
+    const status = isPlaying || isFinished ? robot.status : hasStarted ? "paused" : "ready";
+
+    element("stat-status").textContent = status[0].toUpperCase() + status.slice(1);
+    // Round down, so it never says 100% too early.
+    element("stat-explored").textContent = `${Math.floor(this.explored * 100)}%`;
+    element("stat-time").textContent = formatTime(simulator.time);
+    element("stat-distance").textContent = `${simulator.distanceDriven.toFixed(1)} m`;
+    element("stat-stops").textContent = String(robot.emergencyStops);
+    element("stat-crashes").textContent = String(simulator.crashes.length);
+    element("stat-crashes").classList.toggle("bad", simulator.crashes.length > 0);
+  }
+}
+
+function formatTime(seconds: number): string {
+  const wholeSeconds = Math.floor(seconds);
+  return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, "0")}`;
+}

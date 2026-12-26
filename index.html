@@ -40,10 +40,35 @@
         <div class="panel-title">
           <h2>Robot's map</h2>
           <span>everything the robot knows</span>
+          <ul class="legend">
+            <li class="unknown">Unknown</li>
+            <li class="free">Free</li>
+            <li class="wall">Wall</li>
+          </ul>
         </div>
         <canvas id="map-canvas"></canvas>
+        <div class="toolbar">
+          <div class="button-group">
+            <button id="start" class="primary">Start</button>
+            <button id="reset">Reset</button>
+          </div>
+          <label class="speed">
+            Speed
+            <input id="speed" type="range" min="0" max="5" step="1" value="2" />
+            <output id="speed-label" for="speed"></output>
+          </label>
+        </div>
       </section>
     </main>
+
+    <dl class="stats">
+      <div><dt>Robot</dt><dd id="stat-status"></dd></div>
+      <div><dt>Explored</dt><dd id="stat-explored"></dd></div>
+      <div><dt>Simulated time</dt><dd id="stat-time"></dd></div>
+      <div><dt>Distance</dt><dd id="stat-distance"></dd></div>
+      <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
+      <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
+    </dl>
 
     <script type="module" src="/src/ui/main.ts"></script>
   </body>

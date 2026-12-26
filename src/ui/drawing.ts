@@ -1,4 +1,4 @@
-import type { Pose } from "../shared/geometry.ts";
+import type { Point, Pose } from "../shared/geometry.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
@@ -43,6 +43,48 @@ export function drawLaserBeams({ context }: CanvasSurface, pose: Pose, scan: Las
     const end = endOf(beam);
     context.fillRect(end.x - 0.025, end.y - 0.025, 0.05, 0.05);
   }
+}
+
+/** Where the robot has been. */
+export function drawTrail({ context }: CanvasSurface, trail: Point[]): void {
+  traceLine(context, trail);
+  context.strokeStyle = COLORS.trail;
+  context.lineWidth = 0.04;
+  context.stroke();
+}
+
+/** Where the robot wants to go: a dashed line that ends in a ring. */
+export function drawPath({ context }: CanvasSurface, path: Point[]): void {
+  const goal = path.at(-1);
+  if (!goal) return;
+  context.strokeStyle = COLORS.path;
+  context.lineWidth = 0.04;
+  context.setLineDash([0.12, 0.1]);
+  traceLine(context, path);
+  context.stroke();
+  context.setLineDash([]);
+  context.beginPath();
+  context.arc(goal.x, goal.y, 0.12, 0, Math.PI * 2);
+  context.stroke();
+}
+
+export function drawCrashes({ context }: CanvasSurface, crashes: Point[]): void {
+  context.beginPath();
+  for (const { x, y } of crashes) {
+    context.moveTo(x - 0.12, y - 0.12);
+    context.lineTo(x + 0.12, y + 0.12);
+    context.moveTo(x + 0.12, y - 0.12);
+    context.lineTo(x - 0.12, y + 0.12);
+  }
+  context.strokeStyle = COLORS.crash;
+  context.lineWidth = 0.06;
+  context.stroke();
+}
+
+function traceLine(context: CanvasRenderingContext2D, points: Point[]): void {
+  context.beginPath();
+  context.lineJoin = "round";
+  for (const { x, y } of points) context.lineTo(x, y);
 }
 
 export function drawRobot({ context }: CanvasSurface, pose: Pose): void {

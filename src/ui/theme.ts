@@ -13,6 +13,9 @@ export const COLORS = {
   gridLine: "rgba(255, 255, 255, 0.04)",
   beam: "rgba(55, 214, 192, 0.22)",
   beamHit: "#ff6b81",
+  trail: "rgba(55, 214, 192, 0.45)",
+  path: "#ffffff",
+  crash: "#ff6b81",
   robot: "#37d6c0",
   robotNose: "#0b0f17",
 };
