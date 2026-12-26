@@ -5,8 +5,8 @@ draw its own map (SLAM). The hook: people try to draw buildings that confuse it.
 It will become a public GitHub repo, so code must be clean and easy to read.
 
 ## The full plan
-- **Stage 1 (now):** draw a building; the robot explores and maps it.
-- **Stage 2:** the wheels slip, so the position guess drifts and the map bends.
+- **Stage 1 (done):** draw a building; the robot explores and maps it.
+- **Stage 2 (now):** the wheels slip, so the position guess drifts and the map bends.
 - **Stage 3:** the robot fixes itself. It saves "breadcrumbs" (position guess +
   laser scan), recognizes places it has been, and corrects its whole path and map
   (loop closure, pose graph optimization).
@@ -14,8 +14,8 @@ It will become a public GitHub repo, so code must be clean and easy to read.
 - **Stage 5:** a small backend (Hono + SQLite) for saved maps, share links,
   replays and a ranking of the hardest maps.
 
-Build only the current stage. When Stage 1 is done, STOP and let the user play
-with it before starting Stage 2.
+Build only the current stage. When a stage is done, STOP and let the user play
+with it before starting the next one.
 
 ## Stage 1 requirements
 1. Left panel "Real world": draw/erase walls with the mouse, place the robot, one example building.
@@ -35,7 +35,7 @@ with it before starting Stage 2.
 - **The robot must never read the real walls**, only laser readings and its own
   position estimate. Only the simulator and the scoring may know the real walls.
 - Keep simulator, robot brain and drawing code in separate files.
-- The position estimate is exact in Stage 1 but must be easy to replace.
+- The position estimate must be easy to replace (`PositionEstimator`).
 - Fixed random seed wherever there is randomness, so every run can be repeated.
 - Test the laser, map updates, path planning and emergency stop.
 - Polished look: dark theme, smooth animation, good enough for a README GIF.
@@ -62,7 +62,7 @@ with it before starting Stage 2.
 
 ## Commands
 - `npm run dev` website, `npm test` tests (10-20 s), `npm run build` type check + build
-- `npm run headless -- buildings/test/*.json [--seed 2] [--map] [--max-time 600]`
+- `npm run headless -- buildings/test/*.json [--seed 2] [--slip 0] [--map] [--max-time 600]`
 
 ## How the code fits together
 - `src/shared/robotInterface.ts` is the only link between robot and world: sensor
@@ -71,8 +71,11 @@ with it before starting Stage 2.
   and headless mode (`src/headless/run.ts`) both run it, so results are the same.
 - `src/robot/robot.ts` is the brain's main loop. `tests/robotIndependence.test.ts`
   fails if anything in `src/robot/` imports the simulator.
-- **Stage 2 starts here:** add wheel slip in `Simulator.readSensors()`. The robot
-  already works out its position only from the wheels, so it will drift by itself.
+- Wheel slip lives in `src/sim/wheelSensors.ts`. The robot moves correctly but its
+  wheels report slightly wrong numbers, so `WheelEstimator` drifts. Default 0.5%.
+- Grids can have a border (`borderColumns/Rows`): the robot's map is larger than the
+  plot, because a lost robot may believe it is outside. Always convert between metres
+  and cells with the helpers in `src/shared/grid.ts`.
 - **Stage 3 starts here:** write a new `PositionEstimator` (`src/robot/positionEstimator.ts`).
 - Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.
 
@@ -87,6 +90,10 @@ with it before starting Stage 2.
 - Shortcuts across the path must measure the real distance to walls, not just check cells.
 - In tight diagonal gaps the robot may stand up to 4 cm off a cell's middle
   (`spotIn` in driveSpace.ts). Checking only the middle made it refuse wide enough gaps.
+- Drifting maps (Stage 2): a seen cell must never become unknown again, or the robot
+  explores forever. Wall cells remember their exact offset, and one hit outweighs 3
+  passing beams, or doors look too narrow and thin pillars vanish from the map.
+- With slip, 50 cm corridors can look closed. Accepted: that is part of the game.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -103,4 +110,9 @@ Stage 1:
 - [x] 8. robot-tester: three rounds done, everything found is fixed
 - [x] 9. Polish and README (GIF still to be recorded)
 
-**Stage 1 is done. Waiting for the user to play with it and approve Stage 2.**
+Stage 2:
+- [x] 1. Border around the robot's map
+- [x] 2. Slipping wheels + tests
+- [x] 3. Ghost, slip slider, position error, real-walls overlay
+- [x] 4. `--slip` in headless mode
+- [ ] 5. robot-tester round, fixes

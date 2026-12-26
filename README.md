@@ -44,8 +44,20 @@ The robot never sees the real walls. The code is split to make that easy to chec
 
 A test fails if any file in `src/robot/` imports the simulator.
 
-In this version the robot always knows its exact position. It is told where it
-starts and how big the plot is, and its wheels never slip. That will change.
+The robot is only told where it starts and how big the plot is.
+
+## Why the map bends
+
+The robot has no GPS. It works out where it is by counting how far its wheels turned,
+like walking blindfolded and counting your steps. But wheels slip a little, and every
+small mistake stays in the count forever. After a minute of driving, the robot can be
+metres away from where it thinks it is, and it draws every new wall in the wrong place.
+
+- The dashed **ghost** in the left panel shows where the robot *thinks* it is.
+- **Show the real walls** puts the real building on top of the robot's map.
+- The **Wheel slip** slider makes it better or worse. Turn it off to see a perfect map.
+
+Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
 ## Run it without a browser
 
@@ -57,7 +69,8 @@ npm run headless -- buildings/example.json
 
 It prints crashes, simulated time, how much of the reachable space was explored and
 how accurate the map is. Add `--map` to see the map as text. Randomness uses a fixed
-seed, so every run can be repeated exactly; change it with `--seed 2`.
+seed, so every run can be repeated exactly; change it with `--seed 2`. Set the wheel
+slip in percent with `--slip 1`, or use `--slip 0` for perfect wheels.
 
 ## Tests
 
@@ -68,7 +81,7 @@ npm test
 ## Roadmap
 
 - [x] **Stage 1:** explore and map any building
-- [ ] **Stage 2:** the wheels slip, so the robot gets lost and the map bends
+- [x] **Stage 2:** the wheels slip, so the robot gets lost and the map bends
 - [ ] **Stage 3:** the robot recognizes places it has been and corrects its map (loop closure)
 - [ ] **Stage 4:** scores, and tricks such as glass walls
 - [ ] **Stage 5:** shared buildings, replays and a ranking of the hardest maps
