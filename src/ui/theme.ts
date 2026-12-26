@@ -6,6 +6,10 @@ export const COLORS = {
   floor: [18, 25, 39] as Rgb,
   wall: [214, 223, 240] as Rgb,
 
+  unknown: [11, 15, 23] as Rgb,
+  mapFree: [29, 52, 79] as Rgb,
+  mapWall: [255, 184, 92] as Rgb,
+
   gridLine: "rgba(255, 255, 255, 0.04)",
   beam: "rgba(55, 214, 192, 0.22)",
   beamHit: "#ff6b81",

@@ -1,10 +1,12 @@
 import exampleFile from "../../buildings/example.json";
 import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
+import { OccupancyMap } from "../robot/occupancyMap.ts";
 import { createRandom } from "../shared/random.ts";
 import { scanWithLaser } from "../sim/laser.ts";
 import { BuildingEditor, type Tool } from "./buildingEditor.ts";
 import { downloadBuilding, readBuilding } from "./buildingFiles.ts";
 import { CanvasSurface } from "./canvasSurface.ts";
+import { MapView } from "./mapView.ts";
 import { WorldView } from "./worldView.ts";
 
 function element<T extends HTMLElement>(id: string): T {
@@ -16,6 +18,9 @@ let building = fromBuildingFile(exampleFile);
 const worldSurface = new CanvasSurface(element("world-canvas"), PLOT);
 const worldView = new WorldView(worldSurface);
 
+const mapView = new MapView(new CanvasSurface(element("map-canvas"), PLOT));
+let map = new OccupancyMap(PLOT);
+
 const editor = new BuildingEditor({
   surface: worldSurface,
   getBuilding: () => building,
@@ -25,6 +30,7 @@ const editor = new BuildingEditor({
 
 function useBuilding(next: Building): void {
   building = next;
+  map = new OccupancyMap(PLOT);
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
@@ -56,7 +62,10 @@ filePicker.addEventListener("change", async () => {
 const random = createRandom(1);
 
 function drawFrame(): void {
-  worldView.draw(building, building.robotStart, scanWithLaser(building, building.robotStart, random));
+  const scan = scanWithLaser(building, building.robotStart, random);
+  map.addScan(building.robotStart, scan);
+  worldView.draw(building, building.robotStart, scan);
+  mapView.draw(map, building.robotStart);
   requestAnimationFrame(drawFrame);
 }
 requestAnimationFrame(drawFrame);

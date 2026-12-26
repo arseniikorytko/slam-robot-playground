@@ -64,7 +64,7 @@ with it before starting Stage 2.
 - [x] 1. Project setup
 - [x] 2. Real world: draw, erase, place robot, example building
 - [x] 3. Laser + tests
-- [ ] 4. Robot's map + tests
+- [x] 4. Robot's map + tests
 - [ ] 5. A* path planning + tests
 - [ ] 6. Self-driving, emergency stop, controls + tests
 - [ ] 7. Headless mode
