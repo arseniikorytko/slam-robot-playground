@@ -30,16 +30,19 @@ export interface Expectation {
 const SEARCH_STEP = 0.12;
 const SEARCH_ANGLE_STEP = 0.06;
 const GUESSES_TO_REFINE = 3;
+/** Skip guesses that score less than this share of the best one. */
+const WORTH_REFINING = 0.7;
 const DETOUR_COST = 0.5;
 /** Pairs of points further apart than this don't belong together. It gets stricter while refining. */
 const PAIR_DISTANCES = [0.3, 0.2, 0.12, 0.08, 0.06, 0.05, 0.05, 0.05];
+const FINAL_PAIR_DISTANCE = 0.06;
 /** Typical distance between two scans of the same wall. Generous, so we never feel too sure. */
 const POINT_ERROR = 0.02;
 /** A direction with less than this share of the support of the best direction is ignored. */
 const WEAK_DIRECTION = 0.02;
 /** At least this many beams must agree, and this share of all beams that can be compared. */
-const MIN_AGREEING_BEAMS = 45;
-const MIN_AGREEMENT = 0.88;
+const PROOF = { beams: 45, share: 0.88 };
+const PROOF_WITH_WHEELS = { beams: 25, share: 0.75 };
 /** How many (squared) times the expected error two positions must be apart to count as different. */
 const DIFFERENT = 50;
 
@@ -51,16 +54,18 @@ export function matchScans(
   area: SearchArea,
   expectation: Expectation | null = null,
 ): Match | null {
+  // The wheels already tell us roughly where to look, so then we need less proof.
+  const { beams, share } = expectation ? PROOF_WITH_WHEELS : PROOF;
   const fits: { match: Match; agreement: number }[] = [];
   for (const start of findPromisingGuesses(first, second, guess, area)) {
     const match = refine(first, second, start, expectation);
     if (!match) continue;
     const there = compareScans(first, second, match.step, 0.06, 1);
     const back = compareScans(second, first, relativeTo(match.step, { x: 0, y: 0, heading: 0 }), 0.06, 1);
-    if (Math.min(there.agreeing, back.agreeing) < MIN_AGREEING_BEAMS) continue;
+    if (Math.min(there.agreeing, back.agreeing) < beams) continue;
     const agreement = Math.min(shareOf(there), shareOf(back));
     const isInArea = Math.hypot(match.step.x - guess.x, match.step.y - guess.y) <= area.distance + SEARCH_STEP;
-    if (isInArea && agreement > MIN_AGREEMENT) fits.push({ match, agreement });
+    if (isInArea && agreement > share) fits.push({ match, agreement });
   }
   if (fits.length === 0) return null;
 
@@ -150,8 +155,8 @@ function findPromisingGuesses(first: ScanOutline, second: ScanOutline, guess: Po
 
   // Neighbours lead to the same result, so pick guesses that are really different.
   const chosen: Pose[] = [];
-  for (const { step } of options) {
-    if (chosen.length === GUESSES_TO_REFINE) break;
+  for (const { step, score } of options) {
+    if (chosen.length === GUESSES_TO_REFINE || score < options[0].score * WORTH_REFINING) break;
     const isNew = chosen.every((other) => Math.hypot(other.x - step.x, other.y - step.y) > 1.5 * SEARCH_STEP);
     if (isNew) chosen.push(step);
   }
@@ -208,6 +213,8 @@ function refine(first: ScanOutline, second: ScanOutline, start: Pose, expectatio
     }
     const [dx, dy, turn] = multiply(invert(total), pull);
     step = { x: step.x + dx, y: step.y + dy, heading: normalizeAngle(step.heading + turn) };
+    const isSettled = Math.abs(dx) + Math.abs(dy) + Math.abs(turn) < 0.0005;
+    if (isSettled && maxDistance <= FINAL_PAIR_DISTANCE) break;
   }
   return Number.isFinite(step.x + step.y + step.heading) ? { step, certainty } : null;
 }

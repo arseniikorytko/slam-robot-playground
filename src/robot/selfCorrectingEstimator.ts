@@ -25,11 +25,11 @@ const SEARCH_ANGLE = 0.2;
 /** A small heading error becomes a large position error further on. Typical distance in metres. */
 const HEADING_LEVER = 5;
 /** Smaller disagreements are just laser noise and not worth correcting the path for. */
-const STRETCH_DISTANCE = 0.015;
+const STRETCH_DISTANCE = 0.01;
 const STRETCH_TURN = 0.005;
 /** Only call it a correction, and redraw the map, if a breadcrumb moved this far or turned this much. */
-const NOTICEABLE_MOVE = 0.03;
-const NOTICEABLE_TURN = 0.01;
+const NOTICEABLE_MOVE = 0.015;
+const NOTICEABLE_TURN = 0.005;
 
 /** If a recognized place still doesn't fit after correcting the path, it was a mistake. In metres. */
 const CONTRADICTION = 0.1;

@@ -35,10 +35,23 @@ export class OccupancyMap {
   private readonly shiftX: Float32Array;
   private readonly shiftY: Float32Array;
 
+  // Work space for adding a scan. Reused, because creating new lists 20 times per second is slow.
+  /** Per cell: beams that hit it (counted extra) minus beams that passed through it. */
+  private readonly balance: Int32Array;
+  private readonly isTouched: Uint8Array;
+  private readonly touched: Int32Array;
+  private touchedCount = 0;
+  /** The cells that one beam crosses, and the distance at which it enters each of them. */
+  private readonly cells: number[] = [];
+  private readonly edges: number[] = [];
+
   constructor(shape: GridShape) {
     this.shape = shape;
     this.scores = new Float32Array(cellCount(shape));
     this.states = new Array(cellCount(shape)).fill("unknown");
+    this.balance = new Int32Array(cellCount(shape));
+    this.isTouched = new Uint8Array(cellCount(shape));
+    this.touched = new Int32Array(cellCount(shape));
     this.shiftX = new Float32Array(cellCount(shape));
     this.shiftY = new Float32Array(cellCount(shape));
   }
@@ -64,49 +77,62 @@ export class OccupancyMap {
    */
   addScan(pose: Pose, scan: LaserScan, votes = 1): void {
     const shiftRate = 1 - (1 - SHIFT_RATE) ** votes;
-    // Per cell: beams that hit it (counted extra) minus beams that passed through it.
-    const balance = new Map<number, number>();
-    const count = (index: number, amount: number) => balance.set(index, (balance.get(index) ?? 0) + amount);
-
-    for (const beam of scan.beams) {
-      const { freeCells, wallCell } = this.readBeam(pose, beam, shiftRate);
-      for (const index of freeCells) count(index, -1);
-      if (wallCell !== null) count(wallCell, HIT_WEIGHT);
-    }
+    for (const beam of scan.beams) this.readBeam(pose, beam, shiftRate);
 
     // Each cell gets one vote per scan, decided by the majority of its beams.
-    for (const [index, hitsMinusPasses] of balance) {
+    for (let i = 0; i < this.touchedCount; i++) {
+      const index = this.touched[i];
+      const hitsMinusPasses = this.balance[index];
       if (hitsMinusPasses !== 0) this.vote(index, votes * (hitsMinusPasses > 0 ? WALL_VOTE : FREE_VOTE));
+      this.balance[index] = 0;
+      this.isTouched[index] = 0;
     }
+    this.touchedCount = 0;
   }
 
   /** Which cells did this beam pass through, and which one did it hit? */
-  private readBeam(pose: Pose, beam: LaserBeam, shiftRate: number): { freeCells: number[]; wallCell: number | null } {
-    const cells: number[] = [];
-    const edges: number[] = []; // the distance at which the beam enters each cell
-    const furthest = beam.hit ? beam.distance + 2 * MIN_EDGE_SPACING : beam.distance;
-    walkRay(this.shape, pose.x, pose.y, pose.heading + beam.angle, furthest, (index, distance) => {
-      cells.push(index);
-      edges.push(distance);
+  private readBeam(pose: Pose, { angle, distance, hit }: LaserBeam, shiftRate: number): void {
+    const { cells, edges } = this;
+    const direction = pose.heading + angle;
+    const furthest = hit ? distance + 2 * MIN_EDGE_SPACING : distance;
+    let count = 0;
+    walkRay(this.shape, pose.x, pose.y, direction, furthest, (index, edge) => {
+      cells[count] = index;
+      edges[count] = edge;
+      count++;
       return false;
     });
-    if (!beam.hit) return { freeCells: cells, wallCell: null };
+    if (!hit) {
+      for (let i = 0; i < count; i++) this.addToBalance(cells[i], -1);
+      return;
+    }
 
     // Walls begin at a cell's edge, so the beam really stopped at the edge closest to the measurement.
-    let hit = 0;
-    for (let i = 1; i < edges.length; i++) {
-      if (Math.abs(edges[i] - beam.distance) < Math.abs(edges[hit] - beam.distance)) hit = i;
+    let wall = 0;
+    for (let i = 1; i < count; i++) {
+      if (Math.abs(edges[i] - distance) < Math.abs(edges[wall] - distance)) wall = i;
     }
     // Near a corner, two edges lie so close together that this would be a guess. Don't guess.
     const isClear =
-      edges[hit] - (edges[hit - 1] ?? -Infinity) >= MIN_EDGE_SPACING &&
-      (edges[hit + 1] ?? Infinity) - edges[hit] >= MIN_EDGE_SPACING;
+      count > 0 &&
+      (wall === 0 || edges[wall] - edges[wall - 1] >= MIN_EDGE_SPACING) &&
+      (wall === count - 1 || edges[wall + 1] - edges[wall] >= MIN_EDGE_SPACING);
     if (isClear) {
-      this.updateShift(cells[hit], pose.heading + beam.angle, beam.distance - edges[hit], shiftRate);
-      return { freeCells: cells.slice(0, hit), wallCell: cells[hit] };
+      for (let i = 0; i < wall; i++) this.addToBalance(cells[i], -1);
+      this.addToBalance(cells[wall], HIT_WEIGHT);
+      this.updateShift(cells[wall], direction, distance - edges[wall], shiftRate);
+      return;
     }
-    const certain = cells.filter((_, i) => (edges[i + 1] ?? Infinity) <= beam.distance - MIN_EDGE_SPACING);
-    return { freeCells: certain, wallCell: null };
+    // Only the cells that the beam has certainly left behind are free.
+    for (let i = 0; i < count - 1 && edges[i + 1] <= distance - MIN_EDGE_SPACING; i++) this.addToBalance(cells[i], -1);
+  }
+
+  private addToBalance(index: number, amount: number): void {
+    if (!this.isTouched[index]) {
+      this.isTouched[index] = 1;
+      this.touched[this.touchedCount++] = index;
+    }
+    this.balance[index] += amount;
   }
 
   /** Slowly moves the cell towards the measured hit, so noise averages out. */
