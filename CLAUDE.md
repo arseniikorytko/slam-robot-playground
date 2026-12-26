@@ -49,7 +49,6 @@ with it before starting the next one.
 - The GitHub repo is `slam-robot-playground`, public. Do NOT push or publish anything until the user asks.
 
 ## Working with the user
-- They are a beginner: plain English, simple explanations with an everyday comparison.
 - Small steps. After each: run it, check it, then say what was built, which file, what to try.
 - Show a short plan and wait for an OK before each new stage.
 - Keep this file up to date so a new session can continue, but short: details, lessons and scores belong in
