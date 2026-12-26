@@ -36,3 +36,23 @@ export function applyMotion(pose: Pose, { distance, turn }: Motion): Pose {
     heading: normalizeAngle(pose.heading + turn),
   };
 }
+
+/** Starts at `from` and applies a movement that was measured from there. */
+export function addRelative(from: Pose, step: Pose): Pose {
+  const cos = Math.cos(from.heading);
+  const sin = Math.sin(from.heading);
+  return {
+    x: from.x + cos * step.x - sin * step.y,
+    y: from.y + sin * step.x + cos * step.y,
+    heading: normalizeAngle(from.heading + step.heading),
+  };
+}
+
+/** The opposite: how `to` looks when seen from `from`. */
+export function relativeTo(from: Pose, to: Pose): Pose {
+  const cos = Math.cos(from.heading);
+  const sin = Math.sin(from.heading);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  return { x: cos * dx + sin * dy, y: -sin * dx + cos * dy, heading: normalizeAngle(to.heading - from.heading) };
+}
