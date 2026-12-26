@@ -3,6 +3,8 @@ import { Robot } from "../robot/robot.ts";
 import { SelfCorrectingEstimator } from "../robot/selfCorrectingEstimator.ts";
 import { distanceBetween } from "../shared/geometry.ts";
 import type { Building } from "./building.ts";
+import type { MissionResult } from "./difficulty.ts";
+import { scoreMap } from "./scoring.ts";
 import { Simulator } from "./simulator.ts";
 
 export const DEFAULT_SEED = 1;
@@ -32,6 +34,13 @@ export class Mission {
 
   get isFinished(): boolean {
     return this.robot.status === "finished";
+  }
+
+  /** The robot's work so far, compared to the real building. Looks at every cell, so don't call it every tick. */
+  get result(): MissionResult {
+    const { building, truePose, crashes, bumps, time } = this.simulator;
+    const score = scoreMap(building, this.robot.map, truePose);
+    return { ...score, isFinished: this.isFinished, crashes: crashes.length, bumps: bumps.length, time };
   }
 
   tick(): void {

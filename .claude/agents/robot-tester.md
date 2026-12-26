@@ -53,6 +53,12 @@ When everything is explored and the robot is unsure about its position, it drive
 a well-known place ("checking its map"). It does that at most twice per run and at most 20 m
 each. Report laps that never end, that crash, or that leave revealed areas unexplored.
 
+Glass (`buildings/glass/`, "G" in building files): the laser goes through it and the robot
+finds it with its bumper. Bumps are normal, crashes are not. Report glass if the robot bumps
+into the same spot more than three times, or more than 60 times in one run, if it never
+finds a way around that exists, or if marked glass blocks a gap of 60 cm or more.
+Unreachable rooms behind sealed glass are not a failure.
+
 Know the design before you call something a bug: a door of 40 cm is exactly as
 wide as the robot, so refusing it is correct. Closed-off rooms are not reachable
 and don't count.

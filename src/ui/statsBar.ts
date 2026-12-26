@@ -1,5 +1,5 @@
 import type { Mission } from "../sim/mission.ts";
-import { scoreMap, type Score } from "../sim/scoring.ts";
+import type { Score } from "../sim/scoring.ts";
 import { element } from "./dom.ts";
 
 /** Scoring looks at the whole building, so do it only a few times per second. */
@@ -7,13 +7,14 @@ const SCORE_INTERVAL_MS = 250;
 
 /** The row of numbers below the panels. */
 export class StatsBar {
-  private score: Score = { explored: 0, foundWalls: 0, trueWalls: 0, accuracy: 0 };
+  private score: Score = { explored: 0, floorArea: 0, foundWalls: 0, trueWalls: 0, accuracy: 0 };
   private nextScoreAt = 0;
 
-  update({ robot, simulator, isFinished, positionError }: Mission, isPlaying: boolean): void {
+  update(mission: Mission, isPlaying: boolean): void {
+    const { robot, simulator, isFinished, positionError } = mission;
     const now = performance.now();
     if (now >= this.nextScoreAt) {
-      this.score = scoreMap(simulator.building, robot.map, simulator.truePose);
+      this.score = mission.result;
       this.nextScoreAt = now + SCORE_INTERVAL_MS;
     }
     const hasStarted = simulator.time > 0;

@@ -10,6 +10,7 @@ import { CanvasSurface } from "./canvasSurface.ts";
 import { element } from "./dom.ts";
 import { MapView } from "./mapView.ts";
 import { MissionPlayer } from "./missionPlayer.ts";
+import { ResultCard } from "./resultCard.ts";
 import { StatsBar } from "./statsBar.ts";
 import { WorldView } from "./worldView.ts";
 
@@ -20,6 +21,7 @@ const worldSurface = new CanvasSurface(element("world-canvas"), PLOT);
 const worldView = new WorldView(worldSurface);
 const mapView = new MapView(new CanvasSurface(element("map-canvas"), player.mission.robot.map.shape));
 const statsBar = new StatsBar();
+const resultCard = new ResultCard();
 
 // --- Drawing the building ---
 
@@ -136,6 +138,7 @@ function drawFrame(now: number): void {
   worldView.draw(mission.simulator, smoothPoses.real, smoothPoses.believed, beams);
   mapView.draw(mission.robot, smoothPoses.believed, trail, compareCheckbox.checked ? building : null);
   statsBar.update(mission, isPlaying);
+  resultCard.update(mission);
 
   startButton.textContent = isPlaying ? "Pause" : "Start";
   startButton.disabled = mission.isFinished;

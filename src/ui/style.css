@@ -213,16 +213,100 @@ button:disabled {
   background: rgb(84, 160, 210);
 }
 
+.map-frame {
+  position: relative;
+}
+
+.result {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(330px, 90%);
+  height: fit-content;
+  padding: 18px 20px;
+  text-align: center;
+  background: rgba(18, 24, 38, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: appear 0.35s ease-out;
+}
+
+.result[hidden] {
+  display: none;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.result p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.result strong {
+  display: block;
+  margin: 4px 0;
+  font-size: 30px;
+  color: var(--accent);
+}
+
+.result .points span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.result button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  background: none;
+  border: none;
+}
+
+.result ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.result li {
+  display: grid;
+  grid-template-columns: 7.5em 1fr 4em;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  text-align: left;
+}
+
+.result li span {
+  text-align: right;
+  color: var(--muted);
+}
+
+.result meter {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin: 16px 0 0;
 }
 
 .stats div {
-  flex: 1 1 130px;
-  padding: 10px 14px;
+  flex: 1 1 105px;
+  padding: 10px 12px;
+  white-space: nowrap;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -230,8 +314,7 @@ button:disabled {
 
 /* The robot's status is longer than the numbers. */
 .stats div:first-child {
-  flex-basis: 178px;
-  white-space: nowrap;
+  flex-basis: 165px;
 }
 
 .stats dt {

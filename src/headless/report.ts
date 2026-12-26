@@ -1,13 +1,15 @@
 import type { Point } from "../shared/geometry.ts";
 import { cellAt, cellCenter, cellIndex } from "../shared/grid.ts";
 import type { Mission, MissionOptions } from "../sim/mission.ts";
-import { findReachableFloor, scoreMap } from "../sim/scoring.ts";
+import { rateDifficulty } from "../sim/difficulty.ts";
+import { findReachableFloor } from "../sim/scoring.ts";
 
 /** The results of one run, as readable text. */
 export function describeResults(mission: Mission, { seed, wheelSlip }: Required<MissionOptions>, realSeconds: number): string {
   const { simulator, robot, isFinished } = mission;
   const { building, crashes, bumps, truePose } = simulator;
-  const score = scoreMap(building, robot.map, truePose);
+  const score = mission.result;
+  const { points, level } = rateDifficulty(score);
 
   const lines = [
     building.name,
@@ -23,6 +25,7 @@ export function describeResults(mission: Mission, { seed, wheelSlip }: Required<
     `  Map accuracy      ${showPercent(score.accuracy, 2)}`,
     `    Found walls     ${showPercent(score.foundWalls, 2)} of the real walls it saw are on the map`,
     `    True walls      ${showPercent(score.trueWalls, 2)} of the walls on the map are real`,
+    `  Difficulty        ${points} of 100 (${level})`,
   ];
   const [missed] = findMissedFloor(mission);
   if (missed) lines.push(`  Missed floor near ${showPoint(missed)}`);

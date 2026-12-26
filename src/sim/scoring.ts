@@ -10,6 +10,8 @@ import { findVisibleWalls } from "./visibleWalls.ts";
 export interface Score {
   /** Share of the reachable floor that is on the robot's map, from 0 to 1. */
   explored: number;
+  /** The size of the reachable floor, in square metres. */
+  floorArea: number;
   /** Share of the real walls that the robot drew in the right place. Only counts explored areas. */
   foundWalls: number;
   /** Share of the walls on the robot's map that really exist there. */
@@ -32,11 +34,12 @@ export function scoreMap(building: Building, map: OccupancyMap, robotPosition: P
   const seen = reachable.filter((index) => map.stateAt(cellCenter(building.shape, index)) !== "unknown");
   return {
     explored: share(seen.length, reachable.length),
+    floorArea: reachable.length * building.shape.cellSize ** 2,
     ...scoreWalls(building, map, findVisibleWalls(building, canStand)),
   };
 }
 
-function scoreWalls(building: Building, map: OccupancyMap, realWalls: ReadonlySet<number>): Omit<Score, "explored"> {
+function scoreWalls(building: Building, map: OccupancyMap, realWalls: ReadonlySet<number>): Omit<Score, "explored" | "floorArea"> {
   if (map.knownCells === 0) return { foundWalls: 0, trueWalls: 0, accuracy: 0 };
   const { shape } = building;
   const nearby = ({ x, y }: Point) =>

@@ -49,7 +49,17 @@
             <li class="glass" title="The robot bumped into something that its laser can't see.">Glass</li>
           </ul>
         </div>
-        <canvas id="map-canvas"></canvas>
+        <div class="map-frame">
+          <canvas id="map-canvas"></canvas>
+          <div id="result" class="result" role="status" hidden>
+            <button id="result-close" aria-label="Close">×</button>
+            <p>How hard was your building?</p>
+            <strong id="result-level"></strong>
+            <p class="points"><span id="result-points"></span> of 100 points</p>
+            <p id="result-broken">The robot crashed. You broke it!</p>
+            <ul id="result-parts"></ul>
+          </div>
+        </div>
         <div class="toolbar">
           <div class="button-group">
             <button id="start" class="primary">Start</button>
@@ -87,6 +97,8 @@
     <p class="tip">
       The dashed ghost is where the robot <em>thinks</em> it is. Its wheels slip, but it drops breadcrumbs (dots) and corrects its whole map when it recognizes one (green lines).
       Switch off <em>Self-correction</em> to see the map bend.
+      <br />
+      The laser goes straight through <em>glass</em>, so the robot only finds it by bumping into it.
       <br />
       Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving,
       but it only notices changes that its laser can see. Press Reset for a fresh start.

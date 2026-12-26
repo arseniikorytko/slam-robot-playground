@@ -56,7 +56,7 @@ const scoreOf = (map: OccupancyMap) => scoreMap(room(), map, ROBOT);
 describe("map accuracy", () => {
   it("gives a perfect map full marks, without asking for the insides of thick walls", () => {
     const score = scoreOf(drawMap(room(), 0, 0, onlySurfaces));
-    expect(score).toEqual({ explored: 1, foundWalls: 1, trueWalls: 1, accuracy: 1 });
+    expect(score).toMatchObject({ explored: 1, foundWalls: 1, trueWalls: 1, accuracy: 1 });
   });
 
   it.each([0.05, 0.1])("still gives a high score when the map is %s m off", (shift) => {

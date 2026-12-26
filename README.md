@@ -77,6 +77,20 @@ Switch off **Self-correction** on the page to see what happens without it.
 It still has weak spots. In a hall wider than its 4 m laser range there is nothing to
 compare, so it can drift. And a gap with only 2 cm to spare on each side may look closed.
 
+## Glass
+
+The laser goes straight through glass, so the robot sees a free way where there is none.
+It only finds out by touching it, like you would in the dark:
+
+1. Its **bumper** tells it that something is there, and on which side. Not what it is.
+2. It backs off and marks a short piece of glass on its map. The laser keeps saying
+   "nothing here", so these marks are kept apart from what the laser sees.
+3. It plans a new way. Two touches close together on the same line are joined into one pane.
+
+A touch at a glass wall is counted as a bump, not as a crash.
+
+## Staying safe
+
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
 ## How the map is scored
@@ -87,8 +101,15 @@ Even when it is lost, the robot shouldn't crash: its emergency stop trusts only 
   - *Found walls:* how many of the real walls did the robot draw?
   - *True walls:* how many of the walls it drew are real?
 
+Glass that it bumped into counts as a real wall. Glass that it never found costs nothing.
 Only walls that the laser can see from somewhere the robot can go count, so not the insides
 of thick walls. Areas it hasn't explored yet lower "Explored", not the accuracy.
+
+### How hard was your building?
+
+When the robot is done, your building gets up to 100 points: 30 for floor it missed, 30 for
+mistakes on its map, 25 for slowing it down (compared to the size of the floor) and 15 for
+bumping into glass. If the robot crashes or never finishes, you get all 100.
 
 ## Run it without a browser
 
@@ -115,5 +136,5 @@ npm test
 - [x] **Stage 1:** explore and map any building
 - [x] **Stage 2:** the wheels slip, so the robot gets lost and the map bends
 - [x] **Stage 3:** the robot recognizes places it has been and corrects its map (loop closure)
-- [ ] **Stage 4:** scores, and tricks such as glass walls
+- [x] **Stage 4:** glass walls that the laser can't see, and a difficulty score
 - [ ] **Stage 5:** shared buildings, replays and a ranking of the hardest maps
