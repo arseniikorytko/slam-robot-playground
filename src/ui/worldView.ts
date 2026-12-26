@@ -1,0 +1,24 @@
+import type { Pose } from "../shared/geometry.ts";
+import type { Building } from "../sim/building.ts";
+import type { CanvasSurface } from "./canvasSurface.ts";
+import { CellLayer } from "./cellLayer.ts";
+import { drawMetreGrid, drawRobot } from "./drawing.ts";
+import { COLORS } from "./theme.ts";
+
+/** Draws the left panel: the real building and the real robot. */
+export class WorldView {
+  private readonly surface: CanvasSurface;
+  private readonly cells: CellLayer;
+
+  constructor(surface: CanvasSurface) {
+    this.surface = surface;
+    this.cells = new CellLayer(surface.shape, COLORS.floor);
+  }
+
+  draw(building: Building, robotPose: Pose): void {
+    this.surface.beginFrame();
+    this.cells.draw(this.surface, (index) => (building.walls[index] ? COLORS.wall : COLORS.floor));
+    drawMetreGrid(this.surface);
+    drawRobot(this.surface, robotPose);
+  }
+}

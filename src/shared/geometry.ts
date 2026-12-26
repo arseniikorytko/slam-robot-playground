@@ -1,0 +1,21 @@
+// All positions are in metres. Like on a screen, x points right and y points
+// down, so angles (in radians) turn clockwise.
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Where something is and which way it faces. */
+export interface Pose extends Point {
+  heading: number;
+}
+
+/** Wraps an angle into the range -PI to PI, so turning always takes the short way. */
+export function normalizeAngle(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
+export function distanceBetween(a: Point, b: Point): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}

@@ -1,0 +1,12 @@
+// Colors used inside the canvases. The rest of the page is styled in style.css.
+
+export type Rgb = readonly [red: number, green: number, blue: number];
+
+export const COLORS = {
+  floor: [18, 25, 39] as Rgb,
+  wall: [214, 223, 240] as Rgb,
+
+  gridLine: "rgba(255, 255, 255, 0.04)",
+  robot: "#37d6c0",
+  robotNose: "#0b0f17",
+};

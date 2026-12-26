@@ -62,7 +62,7 @@ with it before starting Stage 2.
 
 ## Progress
 - [x] 1. Project setup
-- [ ] 2. Real world: draw, erase, place robot, example building
+- [x] 2. Real world: draw, erase, place robot, example building
 - [ ] 3. Laser + tests
 - [ ] 4. Robot's map + tests
 - [ ] 5. A* path planning + tests

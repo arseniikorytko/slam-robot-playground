@@ -20,6 +20,20 @@
           <span>only you can see this</span>
         </div>
         <canvas id="world-canvas"></canvas>
+        <div class="toolbar">
+          <div class="button-group">
+            <button data-tool="draw" aria-pressed="true" title="Hold Shift for a straight line">Draw wall</button>
+            <button data-tool="erase" aria-pressed="false">Erase</button>
+            <button data-tool="place-robot" aria-pressed="false">Place robot</button>
+          </div>
+          <div class="button-group">
+            <button id="example">Example</button>
+            <button id="clear">Clear</button>
+            <button id="save">Save</button>
+            <button id="open">Open</button>
+          </div>
+          <input id="file-picker" type="file" accept=".json" hidden />
+        </div>
       </section>
 
       <section class="panel">
