@@ -17,7 +17,7 @@ const player = new MissionPlayer(building);
 
 const worldSurface = new CanvasSurface(element("world-canvas"), PLOT);
 const worldView = new WorldView(worldSurface);
-const mapView = new MapView(new CanvasSurface(element("map-canvas"), PLOT));
+const mapView = new MapView(new CanvasSurface(element("map-canvas"), player.mission.robot.map.shape));
 const statsBar = new StatsBar();
 
 // --- Drawing the building ---

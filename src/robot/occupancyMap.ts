@@ -1,5 +1,5 @@
-import type { Pose } from "../shared/geometry.ts";
-import { cellCount, type GridShape } from "../shared/grid.ts";
+import type { Point, Pose } from "../shared/geometry.ts";
+import { cellAt, cellCount, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
 import type { LaserBeam, LaserScan } from "../shared/laserScan.ts";
 import { walkRay } from "../shared/raycast.ts";
 
@@ -31,6 +31,12 @@ export class OccupancyMap {
     if (score >= DECIDED) return "wall";
     if (score <= -DECIDED) return "free";
     return "unknown";
+  }
+
+  /** What the robot thinks is at this position, in metres. */
+  stateAt(point: Point): CellState {
+    const { column, row } = cellAt(this.shape, point);
+    return isInside(this.shape, column, row) ? this.stateOf(cellIndex(this.shape, column, row)) : "unknown";
   }
 
   /** Adds one laser scan, taken from the place where the robot believes it is. */

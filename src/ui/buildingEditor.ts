@@ -1,7 +1,7 @@
 import type { Point } from "../shared/geometry.ts";
-import { cellIndex, isInside } from "../shared/grid.ts";
+import { cellIndex, distanceToCell, isInside } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
-import { distanceToCell, isFence, touchesWall, type Building } from "../sim/building.ts";
+import { isFence, touchesWall, type Building } from "../sim/building.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 
 export type Tool = "draw" | "erase" | "place-robot";

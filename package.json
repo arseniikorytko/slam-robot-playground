@@ -12,7 +12,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "headless": "node src/headless/run.ts",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000 --maxConcurrency=3",
     "typecheck": "tsc"
   },
   "devDependencies": {

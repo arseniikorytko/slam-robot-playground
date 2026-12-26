@@ -5,15 +5,17 @@ import type { CanvasSurface } from "./canvasSurface.ts";
 import { COLORS } from "./theme.ts";
 
 /** Faint lines, one metre apart, to give a sense of scale. */
-export function drawMetreGrid({ context, widthInMetres, heightInMetres }: CanvasSurface): void {
+export function drawMetreGrid({ context, left, top, widthInMetres, heightInMetres }: CanvasSurface): void {
+  const right = left + widthInMetres;
+  const bottom = top + heightInMetres;
   context.beginPath();
-  for (let x = 1; x < widthInMetres; x++) {
-    context.moveTo(x, 0);
-    context.lineTo(x, heightInMetres);
+  for (let x = Math.ceil(left); x < right; x++) {
+    context.moveTo(x, top);
+    context.lineTo(x, bottom);
   }
-  for (let y = 1; y < heightInMetres; y++) {
-    context.moveTo(0, y);
-    context.lineTo(widthInMetres, y);
+  for (let y = Math.ceil(top); y < bottom; y++) {
+    context.moveTo(left, y);
+    context.lineTo(right, y);
   }
   context.strokeStyle = COLORS.gridLine;
   context.lineWidth = 0.02;

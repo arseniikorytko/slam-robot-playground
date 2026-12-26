@@ -1,8 +1,8 @@
 import type { Pose } from "../shared/geometry.ts";
-import { cellAt, cellCount, cellFromIndex, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
 
 /** Every building is drawn on the same plot of land: 16 x 12 metres. */
-export const PLOT: GridShape = { columns: 160, rows: 120, cellSize: 0.1 };
+export const PLOT: GridShape = { columns: 160, rows: 120, cellSize: 0.1, borderColumns: 0, borderRows: 0 };
 
 /** The real world. Only the simulator, the scoring and the left panel may use it. */
 export interface Building {
@@ -56,15 +56,6 @@ export function touchesWall(building: Building, x: number, y: number, radius: nu
     }
   }
   return false;
-}
-
-/** Distance from a point to the closest spot of a square cell. */
-export function distanceToCell(shape: GridShape, column: number, row: number, x: number, y: number): number {
-  const left = column * shape.cellSize;
-  const top = row * shape.cellSize;
-  const dx = Math.max(left - x, 0, x - (left + shape.cellSize));
-  const dy = Math.max(top - y, 0, y - (top + shape.cellSize));
-  return Math.hypot(dx, dy);
 }
 
 export function toBuildingFile({ name, shape, walls, robotStart }: Building): BuildingFile {

@@ -1,5 +1,5 @@
 import { distanceBetween, type Point } from "../shared/geometry.ts";
-import { cellAt, cellCenter, cellCount, cellFromIndex, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCenter, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import type { OccupancyMap } from "./occupancyMap.ts";
 
@@ -103,16 +103,13 @@ export class DriveSpace {
 
   /** Measures from the exact point, not from the middle of its cell. Only looks at walls nearby. */
   private distanceToWall(point: Point): number {
-    const { cellSize } = this.shape;
     const { column, row } = cellAt(this.shape, point);
     const reach = 3;
-    let nearest = reach * cellSize;
+    let nearest = reach * this.shape.cellSize;
     for (let r = row - reach; r <= row + reach; r++) {
       for (let c = column - reach; c <= column + reach; c++) {
         if (!isInside(this.shape, c, r) || this.map.stateOf(cellIndex(this.shape, c, r)) !== "wall") continue;
-        const gapX = Math.max(c * cellSize - point.x, 0, point.x - (c + 1) * cellSize);
-        const gapY = Math.max(r * cellSize - point.y, 0, point.y - (r + 1) * cellSize);
-        nearest = Math.min(nearest, Math.hypot(gapX, gapY));
+        nearest = Math.min(nearest, distanceToCell(this.shape, c, r, point.x, point.y));
       }
     }
     return nearest;

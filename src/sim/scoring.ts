@@ -1,26 +1,26 @@
 import type { OccupancyMap } from "../robot/occupancyMap.ts";
 import type { Point } from "../shared/geometry.ts";
-import { cellAt, cellCenter, cellFromIndex, cellIndex, isInside } from "../shared/grid.ts";
+import { cellAt, cellCenter, cellFromIndex, cellIndex, distanceToCell, isInside } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
-import { distanceToCell, touchesWall, type Building } from "./building.ts";
+import { touchesWall, type Building } from "./building.ts";
 
 // The referee: it compares the robot's map with the real building.
 
 export interface Score {
   /** Share of the reachable floor that is on the robot's map, from 0 to 1. */
   explored: number;
-  /** Share of the cells on the robot's map that match the real building, from 0 to 1. */
+  /** Share of the plot on the robot's map that matches the real building, from 0 to 1. */
   accuracy: number;
 }
 
 export function scoreMap(building: Building, map: OccupancyMap, robotPosition: Point): Score {
   const reachable = findReachableFloor(building, robotPosition);
-  const seen = reachable.filter((index) => map.stateOf(index) !== "unknown");
+  const seen = reachable.filter((index) => map.stateAt(cellCenter(building.shape, index)) !== "unknown");
 
   let known = 0;
   let correct = 0;
   building.walls.forEach((wall, index) => {
-    const state = map.stateOf(index);
+    const state = map.stateAt(cellCenter(building.shape, index));
     if (state === "unknown") return;
     known++;
     if (state === (wall ? "wall" : "free")) correct++;

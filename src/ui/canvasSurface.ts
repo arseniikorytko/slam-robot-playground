@@ -1,4 +1,4 @@
-import type { GridShape } from "../shared/grid.ts";
+import { leftOf, topOf, type GridShape } from "../shared/grid.ts";
 import type { Point } from "../shared/geometry.ts";
 
 /** A canvas that is measured in metres instead of pixels, and stays sharp on any screen. */
@@ -22,17 +22,26 @@ export class CanvasSurface {
       this.canvas.height = height;
     }
     const pixelsPerMetre = width / this.widthInMetres;
-    this.context.setTransform(pixelsPerMetre, 0, 0, pixelsPerMetre, 0, 0);
-    this.context.clearRect(0, 0, this.widthInMetres, this.heightInMetres);
+    this.context.setTransform(pixelsPerMetre, 0, 0, pixelsPerMetre, -this.left * pixelsPerMetre, -this.top * pixelsPerMetre);
+    this.context.clearRect(this.left, this.top, this.widthInMetres, this.heightInMetres);
   }
 
   /** Converts a mouse position into metres. */
   pointFromMouse(event: MouseEvent): Point {
     const bounds = this.canvas.getBoundingClientRect();
     return {
-      x: ((event.clientX - bounds.left) / bounds.width) * this.widthInMetres,
-      y: ((event.clientY - bounds.top) / bounds.height) * this.heightInMetres,
+      x: ((event.clientX - bounds.left) / bounds.width) * this.widthInMetres + this.left,
+      y: ((event.clientY - bounds.top) / bounds.height) * this.heightInMetres + this.top,
     };
+  }
+
+  /** The position of the canvas's top left corner, in metres. */
+  get left(): number {
+    return leftOf(this.shape, 0);
+  }
+
+  get top(): number {
+    return topOf(this.shape, 0);
   }
 
   get widthInMetres(): number {

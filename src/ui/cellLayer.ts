@@ -32,6 +32,6 @@ export class CellLayer {
     }
     this.buffer.getContext("2d")!.putImageData(image, 0, 0);
     surface.context.imageSmoothingEnabled = false;
-    surface.context.drawImage(this.buffer, 0, 0, surface.widthInMetres, surface.heightInMetres);
+    surface.context.drawImage(this.buffer, surface.left, surface.top, surface.widthInMetres, surface.heightInMetres);
   }
 }

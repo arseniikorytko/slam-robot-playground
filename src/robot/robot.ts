@@ -1,5 +1,5 @@
 import { distanceBetween, type Pose } from "../shared/geometry.ts";
-import { cellAt, cellIndex, type GridShape } from "../shared/grid.ts";
+import { addBorder, cellAt, cellIndex, type GridShape } from "../shared/grid.ts";
 import { TICK_SECONDS, type DriveCommand, type SensorReadings } from "../shared/robotInterface.ts";
 import { DriveSpace } from "./driveSpace.ts";
 import { EmergencyStop } from "./emergencyStop.ts";
@@ -12,6 +12,8 @@ import { WheelEstimator, type PositionEstimator } from "./positionEstimator.ts";
 export type RobotStatus = "looking around" | "exploring" | "finished";
 
 const STAND_STILL: DriveCommand = { speed: 0, turnRate: 0 };
+/** Extra map around the plot, in cells. A lost robot may believe it is outside. */
+const MAP_BORDER = { columns: 16, rows: 12 };
 /** Look around briefly before the first decision. */
 const LOOK_AROUND_TICKS = 10;
 /** Make a fresh plan 4 times per second. */
@@ -48,8 +50,9 @@ export class Robot {
   /** Where and when the robot last made real progress. Used to notice being stuck. */
   private lastProgress: { pose: Pose; tick: number };
 
-  constructor(shape: GridShape, start: Pose, estimator: PositionEstimator = new WheelEstimator(start)) {
-    this.map = new OccupancyMap(shape);
+  /** The robot is only told how big the plot is and where it starts. */
+  constructor(plot: GridShape, start: Pose, estimator: PositionEstimator = new WheelEstimator(start)) {
+    this.map = new OccupancyMap(addBorder(plot, MAP_BORDER.columns, MAP_BORDER.rows));
     this.space = new DriveSpace(this.map);
     this.pose = { ...start };
     this.estimator = estimator;
@@ -95,9 +98,12 @@ export class Robot {
     return distanceBetween(this.pose, this.space.spotIn(path[path.length - 1])) < 0.01;
   }
 
+  /** The cell the robot believes it is in. If it believes it left the map, the closest cell on it. */
   private currentCell(): number {
-    const { column, row } = cellAt(this.map.shape, this.pose);
-    return cellIndex(this.map.shape, column, row);
+    const { shape } = this.map;
+    const { column, row } = cellAt(shape, this.pose);
+    const clamp = (value: number, count: number) => Math.max(0, Math.min(count - 1, value));
+    return cellIndex(shape, clamp(column, shape.columns), clamp(row, shape.rows));
   }
 
   /** Decides where to go and how to get there. */

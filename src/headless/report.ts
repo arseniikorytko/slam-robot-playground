@@ -20,7 +20,7 @@ export function describeResults(mission: Mission, seed: number, realSeconds: num
     `  Explored          ${showPercent(score.explored)} of reachable space`,
     `  Map accuracy      ${showPercent(score.accuracy)}`,
   ];
-  const missed = findMissedSpot(mission);
+  const [missed] = findMissedFloor(mission);
   if (missed) lines.push(`  Missed floor near ${showPoint(missed)}`);
   lines.push(`  (seed ${seed}, took ${realSeconds.toFixed(1)} s of real time)`);
   return lines.join("\n");
@@ -30,7 +30,10 @@ export function describeResults(mission: Mission, seed: number, realSeconds: num
 export function drawMapAsText({ simulator, robot }: Mission): string {
   const { shape } = robot.map;
   const missed = new Set(
-    findReachableFloor(simulator.building, simulator.truePose).filter((index) => robot.map.stateOf(index) === "unknown"),
+    findMissedFloor({ simulator, robot }).map((spot) => {
+      const { column, row } = cellAt(shape, spot);
+      return cellIndex(shape, column, row);
+    }),
   );
   const { column, row } = cellAt(shape, robot.pose);
   const robotIndex = cellIndex(shape, column, row);
@@ -49,11 +52,11 @@ export function drawMapAsText({ simulator, robot }: Mission): string {
   return lines.join("\n");
 }
 
-function findMissedSpot({ simulator, robot }: Mission): Point | null {
-  const missed = findReachableFloor(simulator.building, simulator.truePose).find(
-    (index) => robot.map.stateOf(index) === "unknown",
-  );
-  return missed === undefined ? null : cellCenter(robot.map.shape, missed);
+function findMissedFloor({ simulator, robot }: Pick<Mission, "simulator" | "robot">): Point[] {
+  const { building, truePose } = simulator;
+  return findReachableFloor(building, truePose)
+    .map((index) => cellCenter(building.shape, index))
+    .filter((spot) => robot.map.stateAt(spot) === "unknown");
 }
 
 /** Rounds down, so 99.99% never looks like a perfect 100%. */
