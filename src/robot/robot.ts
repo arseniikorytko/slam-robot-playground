@@ -50,6 +50,11 @@ const WALLS_IN_VIEW = 30;
 /** After touching something, first move away a little. Not far: there may be glass on the other side too. */
 const BACK_OFF_TICKS = 3;
 const BACK_OFF_SPEED = 0.3;
+/** After this many bumps in one place, backing off isn't enough: turn away from everything it touched there. */
+const BUMPS_BEFORE_TURNING = 3;
+const TURN_AWAY_RATE = 2;
+/** Close enough to the direction it wants to turn to, in radians. */
+const TURNED_AWAY = 0.1;
 /** After this many bumps without getting further than this, in metres, it is trapped and gives up. */
 const MAX_BUMPS_IN_PLACE = 12;
 const IN_PLACE = 0.15;
@@ -87,8 +92,10 @@ export class Robot {
   private readonly touches = new TouchMemory();
   private backOffTicks = 0;
   private backOff = STAND_STILL;
-  /** How often it bumped into something around the same place. */
-  private bumpsInPlace = { place: { x: 0, y: 0 }, count: 0 };
+  /** The direction out of a corner, while the robot is still turning towards it. */
+  private wayOut: number | null = null;
+  /** In which directions it touched something around the same place. */
+  private bumpsInPlace = { place: { x: 0, y: 0 }, directions: [] as number[] };
   /** While set, the robot makes a small move out of a tight spot. */
   private escapePath: Path | null = null;
   private lastPathTick = 0;
@@ -111,13 +118,14 @@ export class Robot {
   think(readings: SensorReadings): DriveCommand {
     this.ticks++;
     this.pose = this.estimator.update(readings);
-    if (readings.bump !== null && this.backOffTicks === 0) this.feelObstacle(readings.bump);
+    if (readings.bump !== null && this.backOffTicks === 0 && this.wayOut === null) this.feelObstacle(readings.bump);
     if (this.estimator.corrections > this.correctionsOnMap && !this.newMap) this.startNewMap();
     if (this.newMap && !this.continueNewMap(this.newMap, readings)) return STAND_STILL;
     this.map.addScan(this.pose, readings.scan);
 
     if (this.status === "finished" || this.ticks < LOOK_AROUND_TICKS) return STAND_STILL;
     if (this.ticks % TICKS_BETWEEN_PLANS === 0) this.plan();
+    if (this.wayOut !== null) return this.applyReflex(this.turnTowards(this.wayOut), readings);
     if (this.backOffTicks > 0) {
       this.backOffTicks--;
       return this.applyReflex(this.backOff, readings);
@@ -138,7 +146,8 @@ export class Robot {
     this.ignoredFrontiers.clear();
     // The glass may be gone, and the laser can't tell.
     this.touches.forget();
-    this.bumpsInPlace.count = 0;
+    this.bumpsInPlace.directions = [];
+    this.wayOut = null;
     this.map.removeGlass();
   }
 
@@ -146,12 +155,22 @@ export class Robot {
   private feelObstacle(direction: number): void {
     this.touches.add(this.pose, direction, this.estimator.breadcrumbs.at(-1));
     this.touches.drawOn(this.map);
-    if (distanceBetween(this.pose, this.bumpsInPlace.place) > IN_PLACE) this.bumpsInPlace = { place: this.pose, count: 0 };
-    this.bumpsInPlace.count++;
+    if (distanceBetween(this.pose, this.bumpsInPlace.place) > IN_PLACE) this.bumpsInPlace = { place: this.pose, directions: [] };
+    this.bumpsInPlace.directions.push(this.pose.heading + direction);
     this.backOffTicks = BACK_OFF_TICKS;
     const isInFront = Math.abs(direction) < Math.PI / 2;
     this.backOff = { speed: isInFront ? -BACK_OFF_SPEED : BACK_OFF_SPEED, turnRate: 0 };
     this.escapePath = null; // it was planned without knowing about this obstacle
+    if (this.bumpsInPlace.directions.length >= BUMPS_BEFORE_TURNING) this.wayOut = awayFrom(this.bumpsInPlace.directions);
+  }
+
+  /** Turns on the spot. Once it faces the way out, it drives a little that way. */
+  private turnTowards(heading: number): DriveCommand {
+    const turn = normalizeAngle(heading - this.pose.heading);
+    if (Math.abs(turn) > TURNED_AWAY) return { speed: 0, turnRate: Math.sign(turn) * TURN_AWAY_RATE };
+    this.wayOut = null;
+    this.backOff = { speed: BACK_OFF_SPEED, turnRate: 0 };
+    return this.backOff;
   }
 
   /** The robot now knows better where it was, so it draws the whole map again. */
@@ -225,7 +244,7 @@ export class Robot {
 
   /** Decides where to go and how to get there. */
   private plan(): void {
-    if (this.bumpsInPlace.count >= MAX_BUMPS_IN_PLACE) {
+    if (this.bumpsInPlace.directions.length >= MAX_BUMPS_IN_PLACE) {
       this.path = null;
       this.status = "finished";
       return;
@@ -318,4 +337,11 @@ export class Robot {
     const secondsWithoutProgress = (this.ticks - this.lastProgress.tick) * TICK_SECONDS;
     return secondsWithoutProgress > (here === goal ? PATIENCE_AT_GOAL : PATIENCE_WHEN_STUCK);
   }
+}
+
+/** The direction that leads away from all of these directions. */
+function awayFrom(directions: number[]): number {
+  const x = directions.reduce((sum, direction) => sum + Math.cos(direction), 0);
+  const y = directions.reduce((sum, direction) => sum + Math.sin(direction), 0);
+  return Math.atan2(-y, -x);
 }

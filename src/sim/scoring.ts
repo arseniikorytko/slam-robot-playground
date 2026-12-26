@@ -85,6 +85,16 @@ export function findReachableFloor(building: Building, start: Point): ReachableF
   const startIndex = cellIndex(shape, column, row);
   const canStand = new Set([startIndex]); // a Set can grow while we loop over it
   const covered = new Set<number>();
+  const isFree = (c: number, r: number) => {
+    const { x, y } = cellCenter(shape, cellIndex(shape, c, r));
+    return !touchesWall(building, x, y, ROBOT_RADIUS);
+  };
+  // Pressed into a corner, the robot is not in the middle of its cell. Then the way out can be diagonal.
+  if (!isFree(column, row)) {
+    for (const [c, r] of [[column - 1, row - 1], [column + 1, row - 1], [column - 1, row + 1], [column + 1, row + 1]]) {
+      if (isInside(shape, c, r) && isFree(c, r)) canStand.add(cellIndex(shape, c, r));
+    }
+  }
 
   for (const index of canStand) {
     const center = cellCenter(shape, index);
@@ -102,8 +112,7 @@ export function findReachableFloor(building: Building, start: Point): ReachableF
 
         const isNextDoor = Math.abs(dx) + Math.abs(dy) === 1;
         if (!isNextDoor || canStand.has(near)) continue;
-        const nextCenter = cellCenter(shape, near);
-        if (!touchesWall(building, nextCenter.x, nextCenter.y, ROBOT_RADIUS)) canStand.add(near);
+        if (isFree(c, r)) canStand.add(near);
       }
     }
   }

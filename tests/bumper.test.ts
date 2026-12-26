@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { OccupancyMap } from "../src/robot/occupancyMap.ts";
 import type { Breadcrumb } from "../src/robot/positionEstimator.ts";
 import { TouchMemory } from "../src/robot/touchMemory.ts";
-import type { Point, Pose } from "../src/shared/geometry.ts";
+import { distanceBetween, type Point, type Pose } from "../src/shared/geometry.ts";
 import { createRandom } from "../src/shared/random.ts";
-import { GLASS, PLOT, WALL } from "../src/sim/building.ts";
+import { GLASS, PLOT, WALL, type Building } from "../src/sim/building.ts";
 import { scanWithLaser } from "../src/sim/laser.ts";
+import { Mission } from "../src/sim/mission.ts";
 import { scoreMap } from "../src/sim/scoring.ts";
 import { Simulator } from "../src/sim/simulator.ts";
 import { addWall, emptyBuilding, explore } from "./helpers.ts";
@@ -99,16 +100,37 @@ describe("exploring with glass", () => {
     expect(score.accuracy).toBeGreaterThan(0.97);
   });
 
-  it("gives up when it is wedged between two panes", () => {
+  it("wriggles out from between two panes", () => {
     const building = emptyBuilding();
     building.robotStart = { x: 5.2, y: 6.15, heading: 0 };
     // Their ends are 41 cm apart, and the robot is 40 cm wide.
     addWall(building, 49, 20, 1, 41, GLASS);
     addWall(building, 54, 62, 1, 41, GLASS);
+    expect(getsAway(building)).toBe(true);
+  });
+
+  it("gives up in a glass box that is hardly bigger than itself", () => {
+    const building = emptyBuilding();
+    building.robotStart = { x: 5.25, y: 6.25, heading: 0.4 };
+    addWall(building, 49, 59, 7, 1, GLASS);
+    addWall(building, 49, 65, 7, 1, GLASS);
+    addWall(building, 49, 59, 1, 7, GLASS);
+    addWall(building, 55, 59, 1, 7, GLASS);
     const mission = explore(building);
     expect(mission.isFinished).toBe(true);
-    expect(mission.simulator.time).toBeLessThan(10);
+    expect(mission.simulator.time).toBeLessThan(20);
     expect(mission.simulator.crashes).toEqual([]);
+  });
+
+  it("turns out of a glass corner, whatever way it faces", () => {
+    for (let i = 0; i < 8; i++) {
+      const building = emptyBuilding();
+      // Half a centimetre away from the glass on its right and below it.
+      building.robotStart = { x: 4.995, y: 5.995, heading: (i * Math.PI) / 4 };
+      addWall(building, 52, 40, 1, 23, GLASS);
+      addWall(building, 30, 62, 23, 1, GLASS);
+      expect(getsAway(building)).toBe(true);
+    }
   });
 
   it("finds a 60 cm door in a glass wall", () => {
@@ -135,3 +157,13 @@ describe("exploring with glass", () => {
     expect(robot.map.findCells("glass")).toEqual([]);
   });
 });
+
+/** Does the robot get at least a metre away from its start within 15 seconds? */
+function getsAway(building: Building): boolean {
+  const mission = new Mission(building, { seed: 1 });
+  while (!mission.isFinished && mission.simulator.time < 15) {
+    mission.tick();
+    if (distanceBetween(mission.simulator.truePose, building.robotStart) > 1) return true;
+  }
+  return false;
+}

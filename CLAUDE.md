@@ -10,7 +10,8 @@ It will become a public GitHub repo, so code must be clean and easy to read.
 - **Stage 3 (done):** the robot fixes itself. It saves "breadcrumbs" (position guess +
   laser scan), recognizes places it has been, and corrects its whole path and map
   (loop closure, pose graph optimization).
-- **Stage 4:** accuracy score, time, and tricks such as glass walls the laser can't see.
+- **Stage 4 (in progress):** glass walls the laser can't see, a bumper, and a result card with a
+  "How hard was your building?" score. Mirrors are an idea for later.
 - **Stage 5:** a small backend (Hono + SQLite) for saved maps, share links,
   replays and a ranking of the hardest maps.
 
@@ -62,7 +63,7 @@ with it before starting the next one.
 
 ## Commands
 - `npm run dev` website, `npm test` tests (about 40 s), `npm run build` type check + build
-- `npm run headless -- buildings/test/*.json [--seed 2] [--slip 0] [--no-correction] [--map] [--max-time 600]`
+- `npm run headless -- buildings/test/*.json buildings/glass/*.json [--seed 2] [--slip 0] [--no-correction] [--map] [--max-time 600]`
 
 ## How the code fits together
 - `src/shared/robotInterface.ts` is the only link between robot and world: sensor
@@ -84,6 +85,14 @@ with it before starting the next one.
   10 cm tolerance (one cell, not diagonal). Only walls that the laser can see from where the robot
   can stand count (`visibleWalls.ts`). Unexplored areas only lower "Explored", so the page doesn't
   punish a map twice or start at 0%. Numbers from before this change are not comparable.
+- Glass (Stage 4) is `G` in building files. The laser passes through it, the body doesn't. The simulator
+  reports a touch as `SensorReadings.bump`: only a direction, never what it was. Touching glass is a
+  bump, touching a wall is a crash.
+- `src/robot/touchMemory.ts` remembers touches relative to breadcrumbs, so the marks move along when the
+  map is corrected. The map keeps glass in its own layer, because passing beams would vote it away.
+- Undiscovered glass doesn't lower map accuracy; glass drawn in the right place counts as a true wall.
+- `src/sim/difficulty.ts` gives 0-100 points: missed floor 30, map mistakes 30, slowed down 25, bumps 15.
+  A crash or an unfinished run gives 100. `src/ui/resultCard.ts` shows it.
 - Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.
 
 ## Lessons from testing (don't undo these)
@@ -122,6 +131,13 @@ with it before starting the next one.
 - Not all lost accuracy is drift. Scans between breadcrumbs are drawn before the position is
   corrected, which smudges walls: 3-5 points at 3% slip. Not fixed yet.
 - Tune on one set of seeds, check on others: the lap gained 2.4 points on the first, 0.6 and 1.1 on new ones.
+- A bump must cancel the escape path too: with a stale one the robot bumped the same glass 276 times.
+- Back away from the side that was touched. Always reversing pressed it into glass behind it forever.
+  After 12 bumps within 15 cm it is trapped and finishes.
+- Mark only 10 cm of glass to each side of a touch (`PATCH_REACH`). 15 cm closed 60 cm doors.
+- Slipping wheels report a tiny backward speed while turning on the spot. The emergency stop must not
+  take that for reversing (`REVERSING_SPEED`).
+- After changing the robot for glass, compare buildings without glass: they should behave identically.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -160,7 +176,12 @@ Stage 3:
   0.5% slip 99.3 -> 99.3%, 1.5% 96.3 -> 98.7%, 3% 89.2 -> 92.1%, for 3-7% more time.
   robot-tester: two rounds, 0 crashes, every run finished.
 
-**Stage 3 is done. Waiting for the user to play with it and approve Stage 4.**
+Stage 4:
+- [x] 1. Glass in the editor, in building files and in the simulator + tests
+- [x] 2. Bumper: feel, back off, find another way + tests
+- [x] 3. Remembering glass on the map + tests
+- [x] 4. Result card and difficulty score + tests
+- [ ] 5. robot-tester: first round done and fixed, second round running
 
 Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
 - 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.26 m, 0 crashes.
