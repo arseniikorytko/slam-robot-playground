@@ -8,7 +8,7 @@ import type { OccupancyMap } from "./occupancyMap.ts";
 export function findCellsNearWalls(map: OccupancyMap, reach: number): Uint8Array {
   const { shape } = map;
   const isNear = new Uint8Array(cellCount(shape));
-  let ring = map.findWalls();
+  let ring = map.findCells("wall");
   for (const index of ring) isNear[index] = 1;
 
   // Grow outwards from the walls, one ring of cells at a time.

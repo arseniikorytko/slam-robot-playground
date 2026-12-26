@@ -29,6 +29,7 @@ export class StatsBar {
     element("stat-time").textContent = formatTime(simulator.time);
     element("stat-distance").textContent = `${simulator.distanceDriven.toFixed(1)} m`;
     element("stat-stops").textContent = String(robot.emergencyStops);
+    element("stat-bumps").textContent = String(simulator.bumps.length);
     element("stat-crashes").textContent = String(simulator.crashes.length);
     element("stat-crashes").classList.toggle("bad", simulator.crashes.length > 0);
   }

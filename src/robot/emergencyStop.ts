@@ -28,7 +28,7 @@ export class EmergencyStop {
       return command;
     }
     // Once it stands still, turning is always safe, because the robot is round.
-    const isRolling = currentSpeed > 0.001;
+    const isRolling = Math.abs(currentSpeed) > 0.001;
     return { speed: 0, turnRate: isRolling ? this.lastSafeTurnRate : command.turnRate };
   }
 }
@@ -41,7 +41,7 @@ export function canBrakeAfter(command: DriveCommand, scan: LaserScan, currentSpe
 
   let pose: Pose = { x: 0, y: 0, heading: 0 };
   let speed = changeSpeed(currentSpeed, command.speed);
-  while (speed > 0) {
+  while (speed !== 0) {
     pose = applyMotion(pose, { distance: speed * TICK_SECONDS, turn: command.turnRate * TICK_SECONDS });
     if (obstacles.some((obstacle) => isTooClose(pose, obstacle))) return false;
     speed = changeSpeed(speed, 0);

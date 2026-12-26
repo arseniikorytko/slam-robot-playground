@@ -209,6 +209,10 @@ button:disabled {
   background: rgb(255, 184, 92);
 }
 
+.legend .glass::before {
+  background: rgb(84, 160, 210);
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;

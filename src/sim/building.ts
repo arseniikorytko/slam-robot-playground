@@ -1,5 +1,5 @@
-import type { Pose } from "../shared/geometry.ts";
-import { cellAt, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
+import type { Point, Pose } from "../shared/geometry.ts";
+import { cellAt, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, leftOf, topOf, type GridShape } from "../shared/grid.ts";
 
 /** Every building is drawn on the same plot of land: 16 x 12 metres. */
 export const PLOT: GridShape = { columns: 160, rows: 120, cellSize: 0.1, borderColumns: 0, borderRows: 0 };
@@ -50,17 +50,32 @@ function addFence({ shape, walls }: Building): void {
 
 /** Would a disc of this radius, centred here, overlap a wall or glass? */
 export function touchesWall(building: Building, x: number, y: number, radius: number): boolean {
-  const { shape, walls } = building;
+  return findContact(building, x, y, radius) !== null;
+}
+
+export interface Contact extends Point {
+  material: number;
+}
+
+/** The closest spot of a wall or glass that overlaps a disc of this radius. Null if nothing does. */
+export function findContact({ shape, walls }: Building, x: number, y: number, radius: number): Contact | null {
   const from = cellAt(shape, { x: x - radius, y: y - radius });
   const to = cellAt(shape, { x: x + radius, y: y + radius });
+  const clamp = (value: number, low: number) => Math.max(low, Math.min(low + shape.cellSize, value));
 
+  let contact: Contact | null = null;
+  let closest = radius;
   for (let row = from.row; row <= to.row; row++) {
     for (let column = from.column; column <= to.column; column++) {
-      const isWall = !isInside(shape, column, row) || walls[cellIndex(shape, column, row)] !== FLOOR;
-      if (isWall && distanceToCell(shape, column, row, x, y) < radius) return true;
+      const material = isInside(shape, column, row) ? walls[cellIndex(shape, column, row)] : WALL;
+      if (material === FLOOR) continue;
+      const distance = distanceToCell(shape, column, row, x, y);
+      if (distance >= closest) continue;
+      closest = distance;
+      contact = { material, x: clamp(x, leftOf(shape, column)), y: clamp(y, topOf(shape, row)) };
     }
   }
-  return false;
+  return contact;
 }
 
 /** The characters for FLOOR, WALL and GLASS, in that order. */

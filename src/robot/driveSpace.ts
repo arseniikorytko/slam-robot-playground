@@ -112,7 +112,7 @@ export class DriveSpace {
     let nearest = reach * this.shape.cellSize;
     for (let r = row - reach; r <= row + reach; r++) {
       for (let c = column - reach; c <= column + reach; c++) {
-        if (!isInside(this.shape, c, r) || this.map.stateOf(cellIndex(this.shape, c, r)) !== "wall") continue;
+        if (!isInside(this.shape, c, r) || !this.map.isObstacle(cellIndex(this.shape, c, r))) continue;
         const shift = this.map.shiftOf(cellIndex(this.shape, c, r));
         nearest = Math.min(nearest, distanceToCell(this.shape, c, r, point.x - shift.x, point.y - shift.y));
       }
@@ -150,7 +150,7 @@ function measureClearance(map: OccupancyMap): Float32Array {
   const squared = new Float32Array(cellCount(shape)).fill(COMFORTABLE_CLEARANCE ** 2);
 
   for (let index = 0; index < squared.length; index++) {
-    if (map.stateOf(index) !== "wall") continue;
+    if (!map.isObstacle(index)) continue;
     const wall = cellFromIndex(shape, index);
     const shift = map.shiftOf(index);
     for (let dy = -reach; dy <= reach; dy++) {

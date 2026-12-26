@@ -1,9 +1,10 @@
-import type { Point, Pose } from "../shared/geometry.ts";
+import { distanceBetween, type Point, type Pose } from "../shared/geometry.ts";
 import { cellAt, cellCount, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
 import type { LaserBeam, LaserScan } from "../shared/laserScan.ts";
 import { walkRay } from "../shared/raycast.ts";
 
-export type CellState = "unknown" | "free" | "wall";
+/** The laser finds walls. Glass is what the robot felt, but never saw. */
+export type CellState = "unknown" | "free" | "wall" | "glass";
 
 // Each cell holds a score, like votes: beams passing through vote "free" (down),
 // beams that hit something vote "wall" (up). One wrong reading can't win, and
@@ -23,13 +24,14 @@ const SHIFT_RATE = 0.05;
 /** If the beam crosses two cell edges this close together, we can't tell which cell it hit. */
 const MIN_EDGE_SPACING = 0.04;
 
-/** The robot's own drawing of the building, made only from laser readings. */
+/** The robot's own drawing of the building, made from laser readings and touches. */
 export class OccupancyMap {
   readonly shape: GridShape;
   /** How many cells are no longer unknown. */
   knownCells = 0;
   private readonly scores: Float32Array;
   private readonly states: CellState[];
+  private readonly isGlass: Uint8Array;
   // Real walls don't line up with the grid once the robot has drifted,
   // so each wall cell remembers how far off the measured wall is.
   private readonly shiftX: Float32Array;
@@ -49,6 +51,7 @@ export class OccupancyMap {
     this.shape = shape;
     this.scores = new Float32Array(cellCount(shape));
     this.states = new Array(cellCount(shape)).fill("unknown");
+    this.isGlass = new Uint8Array(cellCount(shape));
     this.balance = new Int32Array(cellCount(shape));
     this.isTouched = new Uint8Array(cellCount(shape));
     this.touched = new Int32Array(cellCount(shape));
@@ -57,7 +60,14 @@ export class OccupancyMap {
   }
 
   stateOf(index: number): CellState {
-    return this.states[index];
+    // If the laser does see something here, it wasn't glass after all.
+    return this.isGlass[index] && this.states[index] !== "wall" ? "glass" : this.states[index];
+  }
+
+  /** Is there something the robot can't drive through? */
+  isObstacle(index: number): boolean {
+    const state = this.stateOf(index);
+    return state === "wall" || state === "glass";
   }
 
   /** What the robot thinks is at this position, in metres. */
@@ -66,11 +76,26 @@ export class OccupancyMap {
     return isInside(this.shape, column, row) ? this.stateOf(cellIndex(this.shape, column, row)) : "unknown";
   }
 
-  /** The indexes of all wall cells. */
-  findWalls(): number[] {
-    const walls: number[] = [];
-    for (let index = 0; index < cellCount(this.shape); index++) if (this.stateOf(index) === "wall") walls.push(index);
-    return walls;
+  /** The indexes of all cells in this state. */
+  findCells(state: CellState): number[] {
+    const found: number[] = [];
+    for (let index = 0; index < cellCount(this.shape); index++) if (this.stateOf(index) === state) found.push(index);
+    return found;
+  }
+
+  removeGlass(): void {
+    this.isGlass.fill(0);
+  }
+
+  /** Marks a straight pane of glass. The laser's votes can't remove it, because the laser can't see it. */
+  addGlass(from: Point, to: Point): void {
+    const steps = Math.ceil(distanceBetween(from, to) / (this.shape.cellSize / 2));
+    for (let step = 0; step <= steps; step++) {
+      const progress = steps === 0 ? 0 : step / steps;
+      const point = { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
+      const { column, row } = cellAt(this.shape, point);
+      if (isInside(this.shape, column, row)) this.isGlass[cellIndex(this.shape, column, row)] = 1;
+    }
   }
 
   /** How far a wall cell must be moved to match the laser hits, in metres. */

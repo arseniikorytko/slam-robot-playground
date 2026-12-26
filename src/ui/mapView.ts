@@ -12,6 +12,7 @@ const CELL_COLORS: Record<CellState, Rgb> = {
   unknown: COLORS.unknown,
   free: COLORS.mapFree,
   wall: COLORS.mapWall,
+  glass: COLORS.glass,
 };
 /** How quickly a newly discovered cell fades in. */
 const FADE = 0.15;

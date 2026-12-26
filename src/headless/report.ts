@@ -6,7 +6,7 @@ import { findReachableFloor, scoreMap } from "../sim/scoring.ts";
 /** The results of one run, as readable text. */
 export function describeResults(mission: Mission, { seed, wheelSlip }: Required<MissionOptions>, realSeconds: number): string {
   const { simulator, robot, isFinished } = mission;
-  const { building, crashes, truePose } = simulator;
+  const { building, crashes, bumps, truePose } = simulator;
   const score = scoreMap(building, robot.map, truePose);
 
   const lines = [
@@ -14,6 +14,7 @@ export function describeResults(mission: Mission, { seed, wheelSlip }: Required<
     `  Finished          ${isFinished ? "yes" : `NO, stopped at ${showPoint(truePose)}`}`,
     `  Crashes           ${crashes.length}`,
     ...crashes.slice(0, 5).map((crash) => `    at ${showPoint(crash)} after ${crash.time.toFixed(1)} s`),
+    `  Bumps into glass  ${bumps.length}`,
     `  Emergency stops   ${robot.emergencyStops}`,
     `  Simulated time    ${simulator.time.toFixed(1)} s`,
     `  Distance driven   ${simulator.distanceDriven.toFixed(1)} m`,
@@ -29,7 +30,7 @@ export function describeResults(mission: Mission, { seed, wheelSlip }: Required<
   return lines.join("\n");
 }
 
-/** The robot's map as text: "#" wall, "." free, " " unknown, "R" robot, "?" missed floor. */
+/** The robot's map as text: "#" wall, "G" glass, "." free, " " unknown, "R" robot, "?" missed floor. */
 export function drawMapAsText({ simulator, robot }: Mission): string {
   const { shape } = robot.map;
   const missed = new Set(
@@ -48,7 +49,7 @@ export function drawMapAsText({ simulator, robot }: Mission): string {
       const index = cellIndex(shape, c, r);
       if (index === robotIndex) line += "R";
       else if (missed.has(index)) line += "?";
-      else line += { wall: "#", free: ".", unknown: " " }[robot.map.stateOf(index)];
+      else line += { wall: "#", glass: "G", free: ".", unknown: " " }[robot.map.stateOf(index)];
     }
     lines.push(line.trimEnd());
   }

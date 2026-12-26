@@ -9,6 +9,7 @@ import { OccupancyMap } from "./occupancyMap.ts";
 import { followPath } from "./pathFollower.ts";
 import { findCheapest, findPath, type Path } from "./pathPlanner.ts";
 import type { PositionEstimator } from "./positionEstimator.ts";
+import { TouchMemory } from "./touchMemory.ts";
 import { SelfCorrectingEstimator } from "./selfCorrectingEstimator.ts";
 
 export type RobotStatus = "looking around" | "exploring" | "checking its map" | "finished";
@@ -46,6 +47,9 @@ const MAX_CHECK_DISTANCE = 200;
 const MAX_CHECK_LAPS = 2;
 /** On the way back, stay this close to walls, in cells. Without walls in view it would only get more lost. */
 const WALLS_IN_VIEW = 30;
+/** After touching something, first drive back a little to have room for turning. */
+const BACK_OFF_TICKS = 6;
+const BACK_OFF: DriveCommand = { speed: -0.3, turnRate: 0 };
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
@@ -77,6 +81,8 @@ export class Robot {
   private ticks = 0;
   private readonly reflex = new EmergencyStop();
   private blockedTicks = 0;
+  private readonly touches = new TouchMemory();
+  private backOffTicks = 0;
   /** While set, the robot makes a small move out of a tight spot. */
   private escapePath: Path | null = null;
   private lastPathTick = 0;
@@ -99,12 +105,17 @@ export class Robot {
   think(readings: SensorReadings): DriveCommand {
     this.ticks++;
     this.pose = this.estimator.update(readings);
+    if (readings.bump !== null) this.feelObstacle(readings.bump);
     if (this.estimator.corrections > this.correctionsOnMap && !this.newMap) this.startNewMap();
     if (this.newMap && !this.continueNewMap(this.newMap, readings)) return STAND_STILL;
     this.map.addScan(this.pose, readings.scan);
 
     if (this.status === "finished" || this.ticks < LOOK_AROUND_TICKS) return STAND_STILL;
     if (this.ticks % TICKS_BETWEEN_PLANS === 0) this.plan();
+    if (this.backOffTicks > 0) {
+      this.backOffTicks--;
+      return this.applyReflex(BACK_OFF, readings);
+    }
     if (!this.path) return STAND_STILL;
 
     if (this.escapePath && this.hasArrived(this.escapePath)) this.escapePath = null;
@@ -119,6 +130,17 @@ export class Robot {
     this.fruitlessGoals = 0;
     this.checkLaps = 0;
     this.ignoredFrontiers.clear();
+    // The glass may be gone, and the laser can't tell.
+    this.touches.forget();
+    this.map.removeGlass();
+  }
+
+  /** The laser said the way was free, but something is there. It must be glass. */
+  private feelObstacle(direction: number): void {
+    this.touches.add(this.pose, direction, this.estimator.breadcrumbs.at(-1));
+    this.touches.drawOn(this.map);
+    this.backOffTicks = BACK_OFF_TICKS;
+    this.escapePath = null; // it was planned without knowing about this obstacle
   }
 
   /** The robot now knows better where it was, so it draws the whole map again. */
@@ -152,6 +174,7 @@ export class Robot {
       // Everything the robot remembers about cells has moved.
       this.ignoredFrontiers.clear();
     }
+    this.touches.drawOn(job.map);
     this.knownCellsAtLastGoal += job.map.knownCells - this.map.knownCells;
     this.escapePath = null;
     this.map = job.map;

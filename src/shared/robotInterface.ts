@@ -14,6 +14,11 @@ export interface SensorReadings {
   scan: LaserScan;
   /** What the wheels say about the movement since the last reading. */
   wheels: Motion;
+  /**
+   * The bumper around the robot's body: in which direction something is pressing against it,
+   * in radians compared to the robot's heading. It can't tell what it is. Null: nothing.
+   */
+  bump: number | null;
 }
 
 export interface DriveCommand {

@@ -46,6 +46,7 @@
             <li class="unknown">Unknown</li>
             <li class="free">Free</li>
             <li class="wall">Wall</li>
+            <li class="glass" title="The robot bumped into something that its laser can't see.">Glass</li>
           </ul>
         </div>
         <canvas id="map-canvas"></canvas>
@@ -79,6 +80,7 @@
       <div><dt>Places recognized</dt><dd id="stat-recognized"></dd></div>
       <div title="Do the drawn walls match the real ones? They may be up to 10 cm off. Missing and invented walls both cost points."><dt>Map accuracy</dt><dd id="stat-accuracy"></dd></div>
       <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
+      <div title="Touching glass. The robot has no other way to find it."><dt>Bumps</dt><dd id="stat-bumps"></dd></div>
       <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
     </dl>
 

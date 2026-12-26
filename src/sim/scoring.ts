@@ -2,7 +2,7 @@ import type { OccupancyMap } from "../robot/occupancyMap.ts";
 import type { Point } from "../shared/geometry.ts";
 import { cellAt, cellCenter, cellFromIndex, cellIndex, distanceToCell, isInside } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
-import { touchesWall, type Building } from "./building.ts";
+import { FLOOR, GLASS, touchesWall, type Building } from "./building.ts";
 import { findVisibleWalls } from "./visibleWalls.ts";
 
 // The referee: it compares the robot's map with the real building.
@@ -48,11 +48,14 @@ function scoreWalls(building: Building, map: OccupancyMap, realWalls: ReadonlySe
     .filter((spots) => spots.some((spot) => map.stateAt(spot) !== "unknown"));
   const found = expected.filter((spots) => spots.some((spot) => map.stateAt(spot) === "wall"));
 
+  // Glass counts as real when the robot drew it, but missing it costs nothing: the laser can't see it.
   const isRealWall = (spot: Point) => {
     const { column, row } = cellAt(shape, spot);
-    return isInside(shape, column, row) && realWalls.has(cellIndex(shape, column, row));
+    if (!isInside(shape, column, row)) return false;
+    const index = cellIndex(shape, column, row);
+    return realWalls.has(index) || building.walls[index] === GLASS;
   };
-  const drawn = map.findWalls();
+  const drawn = [...map.findCells("wall"), ...map.findCells("glass")];
   const real = drawn.filter((index) => nearby(cellCenter(map.shape, index)).some(isRealWall));
 
   const foundWalls = share(found.length, expected.length);
@@ -92,7 +95,7 @@ export function findReachableFloor(building: Building, start: Point): ReachableF
         if (!isInside(shape, c, r)) continue;
         const near = cellIndex(shape, c, r);
         const isUnderBody = distanceToCell(shape, c, r, center.x, center.y) < ROBOT_RADIUS;
-        if (isUnderBody && !building.walls[near]) covered.add(near);
+        if (isUnderBody && building.walls[near] === FLOOR) covered.add(near);
 
         const isNextDoor = Math.abs(dx) + Math.abs(dy) === 1;
         if (!isNextDoor || canStand.has(near)) continue;
