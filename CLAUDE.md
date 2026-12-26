@@ -10,7 +10,7 @@ It will become a public GitHub repo, so code must be clean and easy to read.
 - **Stage 3 (done):** the robot fixes itself. It saves "breadcrumbs" (position guess +
   laser scan), recognizes places it has been, and corrects its whole path and map
   (loop closure, pose graph optimization).
-- **Stage 4 (in progress):** glass walls the laser can't see, a bumper, and a result card with a
+- **Stage 4 (done):** glass walls the laser can't see, a bumper, and a result card with a
   "How hard was your building?" score. Mirrors are an idea for later.
 - **Stage 5:** a small backend (Hono + SQLite) for saved maps, share links,
   replays and a ranking of the hardest maps.
@@ -133,6 +133,8 @@ with it before starting the next one.
 - Tune on one set of seeds, check on others: the lap gained 2.4 points on the first, 0.6 and 1.1 on new ones.
 - A bump must cancel the escape path too: with a stale one the robot bumped the same glass 276 times.
 - Back away from the side that was touched. Always reversing pressed it into glass behind it forever.
+  In a glass corner that isn't enough: it rocked between both panes and gave up in an open hall. So from
+  the third bump in one place it turns away from everything it touched there and drives out.
   After 12 bumps within 15 cm it is trapped and finishes.
 - Mark only 10 cm of glass to each side of a touch (`PATCH_REACH`). 15 cm closed 60 cm doors.
 - Slipping wheels report a tiny backward speed while turning on the spot. The emergency stop must not
@@ -181,7 +183,14 @@ Stage 4:
 - [x] 2. Bumper: feel, back off, find another way + tests
 - [x] 3. Remembering glass on the map + tests
 - [x] 4. Result card and difficulty score + tests
-- [ ] 5. robot-tester: first round done and fixed, second round running
+- [x] 5. robot-tester: three rounds, the last one found nothing serious. A robot that is really trapped
+  takes about 11 s to give up (accepted).
+
+**Stage 4 is done. Waiting for the user to play with it and approve Stage 5.**
+
+Stage 4 scores, 100 random buildings with a third of the walls as glass, 2% slip: 0 crashes, all finished,
+explored 99.2%, accuracy 95.5% on average (median 96.6%), about 10 bumps. `buildings/glass/` at 0.5% slip,
+seeds 1-3: explored 100%, accuracy 99.9%. Buildings without glass: exactly the same runs as in Stage 3 (67 of 67).
 
 Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
 - 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.26 m, 0 crashes.
@@ -190,3 +199,6 @@ Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
 
 Known weak spots: halls wider than the 4 m laser range (error around 1 m at 2% slip,
 nothing to match, and once it is more than 1 m lost a check lap can make it worse), and tight gaps, which can look closed or take up to 10 s to get through.
+Glass adds two more: at 2% slip about 2 in 100 random maps come out badly bent, and long panes in big halls
+bend the map even at 0.5% slip (average accuracy around 65% in the worst test building). There the shorter glass marks may
+have cost some accuracy (76% before, 18 seeds, not certain). The empty default plot scores "Hard" for the same reason.
