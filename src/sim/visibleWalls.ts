@@ -1,6 +1,6 @@
 import { cellCount, cellFromIndex, cellIndex, isInside } from "../shared/grid.ts";
 import { walkRay } from "../shared/raycast.ts";
-import type { Building } from "./building.ts";
+import { WALL, type Building } from "./building.ts";
 import { LASER } from "./laser.ts";
 
 const SIDES = [
@@ -22,7 +22,7 @@ export function findVisibleWalls(building: Building, canStand: ReadonlySet<numbe
   const visible = new Set<number>();
 
   for (let index = 0; index < cellCount(shape); index++) {
-    if (walls[index] !== 1) continue;
+    if (walls[index] !== WALL) continue;
     const { column, row } = cellFromIndex(shape, index);
     const isVisible = SIDES.some(({ dx, dy }) => {
       if (!isInside(shape, column + dx, row + dy)) return false;
@@ -59,7 +59,7 @@ function isViewClear(building: Building, x: number, y: number, eyeX: number, eye
   if (distance > LASER.maxRange) return false;
   let isClear = true;
   walkRay(building.shape, x, y, Math.atan2(eyeY - y, eyeX - x), distance, (index) => {
-    isClear = building.walls[index] !== 1;
+    isClear = building.walls[index] !== WALL;
     return !isClear;
   });
   return isClear;
@@ -73,7 +73,7 @@ function findConnectedFloor({ shape, walls }: Building, canStand: ReadonlySet<nu
     for (const { dx, dy } of SIDES) {
       if (!isInside(shape, column + dx, row + dy)) continue;
       const next = cellIndex(shape, column + dx, row + dy);
-      if (walls[next] !== 1) connected.add(next);
+      if (walls[next] !== WALL) connected.add(next);
     }
   }
   return connected;

@@ -2,7 +2,7 @@ import type { Pose } from "../shared/geometry.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import { randomError, type Random } from "../shared/random.ts";
 import { walkRay } from "../shared/raycast.ts";
-import type { Building } from "./building.ts";
+import { WALL, type Building } from "./building.ts";
 
 export interface LaserSettings {
   beamCount: number;
@@ -30,7 +30,7 @@ export function scanWithLaser(building: Building, pose: Pose, random: Random, se
 function distanceToWall(building: Building, from: Pose, angle: number, maxRange: number): number | null {
   let wallDistance: number | null = null;
   walkRay(building.shape, from.x, from.y, angle, maxRange, (index, distance) => {
-    if (building.walls[index] !== 1) return false;
+    if (building.walls[index] !== WALL) return false;
     wallDistance = distance;
     return true;
   });

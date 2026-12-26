@@ -6,6 +6,8 @@ import { CellLayer } from "./cellLayer.ts";
 import { drawCrashes, drawGhost, drawLaserBeams, drawMetreGrid, drawRobot } from "./drawing.ts";
 import { COLORS } from "./theme.ts";
 
+/** The colors of FLOOR, WALL and GLASS, in that order. */
+const CELL_COLORS = [COLORS.floor, COLORS.wall, COLORS.glass];
 const GHOST_DISTANCE = 0.05;
 
 /** Draws the left panel: the real building and the real robot. */
@@ -20,7 +22,7 @@ export class WorldView {
 
   draw({ building, crashes }: Simulator, robotPose: Pose, believedPose: Pose, scan: LaserScan): void {
     this.surface.beginFrame();
-    this.cells.draw(this.surface, (index) => (building.walls[index] ? COLORS.wall : COLORS.floor));
+    this.cells.draw(this.surface, (index) => CELL_COLORS[building.walls[index]]);
     drawMetreGrid(this.surface);
     drawLaserBeams(this.surface, robotPose, scan);
     drawCrashes(this.surface, crashes);

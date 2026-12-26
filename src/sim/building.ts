@@ -4,16 +4,21 @@ import { cellAt, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, 
 /** Every building is drawn on the same plot of land: 16 x 12 metres. */
 export const PLOT: GridShape = { columns: 160, rows: 120, cellSize: 0.1, borderColumns: 0, borderRows: 0 };
 
+/** What a cell of the real world can be. The laser goes straight through glass, but the robot can't. */
+export const FLOOR = 0;
+export const WALL = 1;
+export const GLASS = 2;
+
 /** The real world. Only the simulator, the scoring and the left panel may use it. */
 export interface Building {
   name: string;
   shape: GridShape;
-  /** One entry per cell: 1 is wall, 0 is open floor. */
+  /** One entry per cell: FLOOR, WALL or GLASS. */
   walls: Uint8Array;
   robotStart: Pose;
 }
 
-/** How a building looks in a .json file. Each row is text: "#" is wall, "." is floor. */
+/** How a building looks in a .json file. Each row is text: "#" is wall, "G" is glass, "." is floor. */
 export interface BuildingFile {
   name: string;
   robotStart: Pose;
@@ -39,11 +44,11 @@ export function isFence(shape: GridShape, column: number, row: number): boolean 
 function addFence({ shape, walls }: Building): void {
   for (let index = 0; index < walls.length; index++) {
     const { column, row } = cellFromIndex(shape, index);
-    if (isFence(shape, column, row)) walls[index] = 1;
+    if (isFence(shape, column, row)) walls[index] = WALL;
   }
 }
 
-/** Would a disc of this radius, centred here, overlap a wall? */
+/** Would a disc of this radius, centred here, overlap a wall or glass? */
 export function touchesWall(building: Building, x: number, y: number, radius: number): boolean {
   const { shape, walls } = building;
   const from = cellAt(shape, { x: x - radius, y: y - radius });
@@ -51,18 +56,21 @@ export function touchesWall(building: Building, x: number, y: number, radius: nu
 
   for (let row = from.row; row <= to.row; row++) {
     for (let column = from.column; column <= to.column; column++) {
-      const isWall = !isInside(shape, column, row) || walls[cellIndex(shape, column, row)] === 1;
+      const isWall = !isInside(shape, column, row) || walls[cellIndex(shape, column, row)] !== FLOOR;
       if (isWall && distanceToCell(shape, column, row, x, y) < radius) return true;
     }
   }
   return false;
 }
 
+/** The characters for FLOOR, WALL and GLASS, in that order. */
+const CHARACTERS = [".", "#", "G"];
+
 export function toBuildingFile({ name, shape, walls, robotStart }: Building): BuildingFile {
   const rows: string[] = [];
   for (let row = 0; row < shape.rows; row++) {
     const cells = walls.subarray(row * shape.columns, (row + 1) * shape.columns);
-    rows.push(Array.from(cells, (cell) => (cell === 1 ? "#" : ".")).join(""));
+    rows.push(Array.from(cells, (cell) => CHARACTERS[cell]).join(""));
   }
   return { name, robotStart, rows };
 }
@@ -83,7 +91,7 @@ export function fromBuildingFile(file: BuildingFile): Building {
   const building: Building = {
     name: String(file.name ?? "Untitled"),
     shape: PLOT,
-    walls: Uint8Array.from(rows.join(""), (character) => (character === "#" ? 1 : 0)),
+    walls: Uint8Array.from(rows.join(""), (character) => Math.max(FLOOR, CHARACTERS.indexOf(character))),
     robotStart: { ...robotStart },
   };
   addFence(building);

@@ -5,6 +5,7 @@ export type Rgb = readonly [red: number, green: number, blue: number];
 export const COLORS = {
   floor: [18, 25, 39] as Rgb,
   wall: [214, 223, 240] as Rgb,
+  glass: [84, 160, 210] as Rgb,
 
   unknown: [11, 15, 23] as Rgb,
   mapFree: [29, 52, 79] as Rgb,
@@ -21,5 +22,6 @@ export const COLORS = {
   breadcrumb: "rgba(94, 234, 212, 0.75)",
   recognized: "rgba(134, 239, 172, 0.35)",
   realWall: "rgba(255, 255, 255, 0.5)",
+  realGlass: "rgba(110, 195, 255, 0.8)",
   robotNose: "#0b0f17",
 };

@@ -1,12 +1,12 @@
 import { cellIndex } from "../src/shared/grid.ts";
-import { createEmptyBuilding, type Building } from "../src/sim/building.ts";
+import { createEmptyBuilding, WALL, type Building } from "../src/sim/building.ts";
 import { Mission, type MissionOptions } from "../src/sim/mission.ts";
 
-/** Fills a rectangle of cells with wall. */
-export function addWall(building: Building, column: number, row: number, columns: number, rows: number): void {
+/** Fills a rectangle of cells with wall, or with another material. */
+export function addWall(building: Building, column: number, row: number, columns: number, rows: number, material = WALL): void {
   for (let r = row; r < row + rows; r++) {
     for (let c = column; c < column + columns; c++) {
-      building.walls[cellIndex(building.shape, c, r)] = 1;
+      building.walls[cellIndex(building.shape, c, r)] = material;
     }
   }
 }
