@@ -21,7 +21,7 @@ const PATIENCE_AT_GOAL = 0.5;
 const PATIENCE_WHEN_STUCK = 4;
 /** One failed plan can be bad luck. Only finish after finding nothing for this long. */
 const PATIENCE_BEFORE_FINISHING = 2;
-/** When the reflex blocks the way for this long, move to the middle of the free space and retry. */
+/** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
 /**
@@ -85,16 +85,10 @@ export class Robot {
 
     this.blockedTicks = this.reflex.isActive ? this.blockedTicks + 1 : 0;
     if (this.blockedTicks * TICK_SECONDS > PATIENCE_WHEN_BLOCKED) {
-      this.escapePath = this.escapePath ? null : this.planEscape();
+      this.escapePath = this.escapePath ? null : [this.space.roomiestCellNear(this.currentCell())];
       this.blockedTicks = 0;
     }
     return safeCommand;
-  }
-
-  /** The middle of this cell if the robot fits there, otherwise the first step away from the wall. */
-  private planEscape(): Path | null {
-    const here = this.currentCell();
-    return this.space.isDrivable(here) ? [here] : (this.path?.slice(0, 2) ?? null);
   }
 
   private hasArrived(path: Path): boolean {

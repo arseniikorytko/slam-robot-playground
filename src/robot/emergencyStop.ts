@@ -3,7 +3,10 @@ import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import { MAX_ACCELERATION, TICK_SECONDS, type DriveCommand } from "../shared/robotInterface.ts";
 
-/** Treat the body as slightly larger than it is, because the laser isn't perfect. */
+/**
+ * Treat the body as slightly larger than it is, because the laser isn't perfect.
+ * Measured with 200 wild drives between pillars: 1 cm gave 0 crashes, 0.5 cm gave 25.
+ */
 const SAFE_DISTANCE = ROBOT_RADIUS + 0.01;
 const MAX_SPEED_CHANGE = MAX_ACCELERATION * TICK_SECONDS;
 

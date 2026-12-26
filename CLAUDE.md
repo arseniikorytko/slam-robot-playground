@@ -81,6 +81,10 @@ with it before starting Stage 2.
   that blocked doors and kept the robot driving back and forth forever.
 - The emergency stop must also cover braking while turning. Checking only straight
   ahead caused crashes.
+- The planner needs 2 cm of spare room, the reflex 1 cm. Laser noise is about 1 cm:
+  a smaller reflex margin crashes, a smaller planner margin makes the robot freeze.
+  So it refuses gaps with less than 2 cm to spare per side (scoring still counts them).
+- Shortcuts across the path must measure the real distance to walls, not just check cells.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -94,5 +98,5 @@ Stage 1:
 - [x] 5. A* path planning + tests
 - [x] 6. Self-driving, emergency stop, controls + tests
 - [x] 7. Headless mode
-- [ ] 8. robot-tester: round 1 done and fixed, round 2 running
+- [ ] 8. robot-tester: rounds 1 and 2 done and fixed, final round running
 - [x] 9. Polish and README (GIF still to be recorded)

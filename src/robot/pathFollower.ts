@@ -1,6 +1,5 @@
 import { distanceBetween, normalizeAngle, type Point, type Pose } from "../shared/geometry.ts";
 import { cellCenter } from "../shared/grid.ts";
-import { walkRay } from "../shared/raycast.ts";
 import type { DriveCommand } from "../shared/robotInterface.ts";
 import type { DriveSpace } from "./driveSpace.ts";
 import type { Path } from "./pathPlanner.ts";
@@ -25,23 +24,13 @@ export function followPath(path: Path, pose: Pose, space: DriveSpace): DriveComm
   return { speed: Math.min(speedForTurn, speedForGoal), turnRate };
 }
 
-/** The furthest point on the path that is close by and can be reached in a straight line. */
+/** The furthest point on the path that is close by and can be reached in a straight line without cutting a corner. */
 function pickTarget(path: Path, pose: Pose, space: DriveSpace): Point {
   let target = cellCenter(space.shape, path[Math.min(1, path.length - 1)]);
   for (const index of path.slice(2)) {
     const point = cellCenter(space.shape, index);
-    if (distanceBetween(pose, point) > LOOK_AHEAD || !isStraightLineDrivable(pose, point, space)) break;
+    if (distanceBetween(pose, point) > LOOK_AHEAD || !space.isLineClear(pose, point)) break;
     target = point;
   }
   return target;
-}
-
-function isStraightLineDrivable(from: Point, to: Point, space: DriveSpace): boolean {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  let isDrivable = true;
-  walkRay(space.shape, from.x, from.y, angle, distanceBetween(from, to), (index) => {
-    isDrivable = space.isDrivable(index);
-    return !isDrivable;
-  });
-  return isDrivable;
 }
