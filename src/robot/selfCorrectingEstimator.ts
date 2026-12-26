@@ -1,0 +1,211 @@
+import { addRelative, applyMotion, distanceBetween, relativeTo, type Pose } from "../shared/geometry.ts";
+import type { SensorReadings } from "../shared/robotInterface.ts";
+import { addMatrices, diagonal, invert, type Matrix3 } from "./matrix3.ts";
+import { relaxLinks, stretchOf, type Link } from "./poseGraph.ts";
+import type { Breadcrumb, PositionEstimator } from "./positionEstimator.ts";
+import { PriorityQueue } from "./priorityQueue.ts";
+import { matchScans } from "./scanMatcher.ts";
+import { ScanOutline } from "./scanOutline.ts";
+
+/** Drop a breadcrumb after driving this far (metres) or turning this much (radians). */
+const CRUMB_DISTANCE = 0.5;
+const CRUMB_TURN = 0.5;
+/** Between two breadcrumbs the wheels can only be this wrong. */
+const STEP_AREA = { distance: 0.12, angle: 0.18 };
+
+/** The newest breadcrumbs are no "old place": the robot was there a moment ago. */
+const RECENT_CRUMBS = 8;
+/** Scans taken further apart than this show too little of the same walls. */
+const VIEW_DISTANCE = 1.5;
+const MAX_PLACES_TO_COMPARE = 3;
+/** Always search at least this far around the guess, and never further than the maximum. */
+const MIN_SEARCH = 0.1;
+const MAX_SEARCH = 1.5;
+const SEARCH_ANGLE = 0.2;
+/** A small heading error becomes a large position error further on. Typical distance in metres. */
+const HEADING_LEVER = 5;
+/** Smaller disagreements are just laser noise and not worth correcting the path for. */
+const STRETCH_DISTANCE = 0.015;
+const STRETCH_TURN = 0.005;
+/** Only call it a correction, and redraw the map, if a breadcrumb moved this far or turned this much. */
+const NOTICEABLE_MOVE = 0.03;
+const NOTICEABLE_TURN = 0.01;
+
+/** If a recognized place still doesn't fit after correcting the path, it was a mistake. In metres. */
+const CONTRADICTION = 0.1;
+
+/** A breadcrumb, plus what is needed to recognize its place later. */
+interface Place extends Breadcrumb {
+  outline: ScanOutline;
+}
+
+/**
+ * Knows where it is by looking, not only by counting wheel turns. It drops breadcrumbs
+ * and compares each one with the breadcrumb before it. When it recognizes an older
+ * place, it corrects its whole path. (This is known as graph SLAM.)
+ */
+export class SelfCorrectingEstimator implements PositionEstimator {
+  corrections = 0;
+  recognized: Link[] = [];
+
+  private places: Place[] = [];
+  /** From every breadcrumb to the next one. */
+  private readonly steps: Link[] = [];
+  private readonly start: Pose;
+  /** The movement since the last breadcrumb, according to the wheels. */
+  private sinceLast: Pose = { x: 0, y: 0, heading: 0 };
+  private drivenSinceLast = 0;
+  /** Where the breadcrumbs were when the map was last redrawn. */
+  private posesOnMap: Pose[] = [];
+
+  constructor(start: Pose) {
+    this.start = { ...start };
+  }
+
+  get breadcrumbs(): readonly Breadcrumb[] {
+    return this.places;
+  }
+
+  update({ scan, wheels }: SensorReadings): Pose {
+    const last = this.places.at(-1);
+    if (!last) {
+      this.addPlace({ pose: this.start, scan, outline: new ScanOutline(scan) });
+      return this.start;
+    }
+
+    this.sinceLast = applyMotion(this.sinceLast, wheels);
+    this.drivenSinceLast += Math.abs(wheels.distance);
+    if (this.drivenSinceLast < CRUMB_DISTANCE && Math.abs(this.sinceLast.heading) < CRUMB_TURN) {
+      return addRelative(last.pose, this.sinceLast);
+    }
+
+    const outline = new ScanOutline(scan);
+    const link = this.linkToLast(last, outline);
+    this.steps.push(link);
+    this.addPlace({ pose: addRelative(last.pose, link.step), scan, outline });
+    if (this.recognizePlaces()) this.straightenPath();
+    return this.places[this.places.length - 1].pose;
+  }
+
+  private addPlace(place: Place): void {
+    this.places.push(place);
+    this.posesOnMap.push(place.pose);
+    this.sinceLast = { x: 0, y: 0, heading: 0 };
+    this.drivenSinceLast = 0;
+  }
+
+  /** How did the robot move since the last breadcrumb? Uses the wheels and both laser scans. */
+  private linkToLast(last: Place, outline: ScanOutline): Link {
+    const wheels = {
+      step: this.sinceLast,
+      certainty: certaintyOfWheels(this.drivenSinceLast, this.sinceLast.heading),
+    };
+    const match = matchScans(last.outline, outline, this.sinceLast, STEP_AREA, wheels);
+    const from = this.places.length - 1;
+    return { from, to: from + 1, ...(match ?? wheels) };
+  }
+
+  /** Compares the newest breadcrumb with older ones close by. Returns true if the path needs correcting. */
+  private recognizePlaces(): boolean {
+    const newest = this.places.length - 1;
+    const here = this.places[newest];
+    const uncertainties = this.uncertaintiesFrom(newest);
+
+    let isStretched = false;
+    for (const index of this.placesNear(here.pose, newest - RECENT_CRUMBS)) {
+      const old = this.places[index];
+      const distance = Math.min(MAX_SEARCH, MIN_SEARCH + 2 * uncertainties[index]);
+      const guess = relativeTo(old.pose, here.pose);
+      const match = matchScans(old.outline, here.outline, guess, { distance, angle: SEARCH_ANGLE });
+      if (!match) continue;
+      const link = { from: index, to: newest, ...match };
+      this.recognized.push(link);
+      const [dx, dy, turn] = stretchOf(link, this.places.map((place) => place.pose));
+      if (Math.hypot(dx, dy) > STRETCH_DISTANCE || Math.abs(turn) > STRETCH_TURN) isStretched = true;
+    }
+    return isStretched;
+  }
+
+  /**
+   * How unsure is the robot about its position compared to each breadcrumb, in metres?
+   * Follows the links, because every link adds a little doubt. A recognized place is a
+   * shortcut with less doubt. (This is Dijkstra's algorithm.)
+   */
+  private uncertaintiesFrom(start: number): number[] {
+    const neighbours: { index: number; variance: number }[][] = this.places.map(() => []);
+    for (const link of [...this.steps, ...this.recognized]) {
+      const variance = varianceOf(link);
+      neighbours[link.from].push({ index: link.to, variance });
+      neighbours[link.to].push({ index: link.from, variance });
+    }
+
+    const variances = this.places.map(() => Infinity);
+    const queue = new PriorityQueue();
+    variances[start] = 0;
+    queue.push(start, 0);
+    while (queue.size > 0) {
+      const current = queue.pop();
+      for (const { index, variance } of neighbours[current]) {
+        const total = variances[current] + variance;
+        if (total >= variances[index]) continue;
+        variances[index] = total;
+        queue.push(index, total);
+      }
+    }
+    return variances.map(Math.sqrt);
+  }
+
+  /** The closest breadcrumbs before `end`, leaving out direct neighbours of ones already chosen. */
+  private placesNear(pose: Pose, end: number): number[] {
+    const nearby: { index: number; distance: number }[] = [];
+    for (let index = 0; index < end; index++) {
+      const distance = distanceBetween(this.places[index].pose, pose);
+      if (distance < VIEW_DISTANCE) nearby.push({ index, distance });
+    }
+    nearby.sort((a, b) => a.distance - b.distance);
+
+    const chosen: number[] = [];
+    for (const { index } of nearby) {
+      if (chosen.length === MAX_PLACES_TO_COMPARE) break;
+      if (chosen.every((other) => Math.abs(other - index) > 2)) chosen.push(index);
+    }
+    return chosen;
+  }
+
+  private straightenPath(): void {
+    const before = this.places.map((place) => place.pose);
+    let poses = relaxLinks(before, [...this.steps, ...this.recognized]);
+    const believable = this.recognized.filter((link) => {
+      const [dx, dy] = stretchOf(link, poses);
+      return Math.hypot(dx, dy) < CONTRADICTION;
+    });
+    if (believable.length < this.recognized.length) {
+      this.recognized = believable;
+      poses = relaxLinks(before, [...this.steps, ...believable]);
+    }
+    this.places.forEach((place, i) => (place.pose = poses[i]));
+
+    const isNoticeable = poses.some((pose, i) => {
+      const before = this.posesOnMap[i];
+      const turn = Math.abs(relativeTo(before, pose).heading);
+      return distanceBetween(before, pose) > NOTICEABLE_MOVE || turn > NOTICEABLE_TURN;
+    });
+    if (isNoticeable) {
+      this.posesOnMap = poses;
+      this.corrections++;
+    }
+  }
+}
+
+/** The robot doesn't know how slippery the floor is, so it only trusts its wheels roughly. */
+function certaintyOfWheels(distance: number, turn: number): Matrix3 {
+  const position = 0.005 + 0.03 * distance;
+  const heading = 0.005 + 0.06 * distance + 0.03 * Math.abs(turn);
+  return diagonal(1 / position ** 2, 1 / position ** 2, 1 / heading ** 2);
+}
+
+/** How much doubt a link adds, as a variance in square metres. */
+function varianceOf({ certainty }: Link): number {
+  const variances = invert(addMatrices(certainty, diagonal(1, 1, 1)));
+  return Math.max(variances[0], variances[4]) + variances[8] * HEADING_LEVER ** 2;
+}

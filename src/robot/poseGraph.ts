@@ -75,7 +75,7 @@ function solveMoves(poses: Pose[], links: Link[]): Float64Array {
   let improved = applyShortcuts(shortcuts, remaining);
   let direction = improved.slice();
   let progress = dot(remaining, improved);
-  const target = progress * 1e-10;
+  const target = progress * 1e-6;
 
   for (let i = 0; i < size * 2 && progress > target; i++) {
     const effect = new Float64Array(size);

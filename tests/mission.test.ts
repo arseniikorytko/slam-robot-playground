@@ -75,7 +75,7 @@ describe("mission with slipping wheels", () => {
   it("survives believing that it is far outside its own map", () => {
     const building = twoRooms();
     const simulator = new Simulator(building, 1);
-    const veryLost: PositionEstimator = { update: () => ({ x: -50, y: 90, heading: 1 }) };
+    const veryLost: PositionEstimator = { breadcrumbs: [], recognized: [], corrections: 0, update: () => ({ x: -50, y: 90, heading: 1 }) };
     const robot = new Robot(building.shape, building.robotStart, veryLost);
     for (let tick = 0; tick < 200; tick++) simulator.move(robot.think(simulator.readSensors()));
     expect(robot.status).toBe("finished");

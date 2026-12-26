@@ -3,7 +3,7 @@ import type { LaserScan } from "../shared/laserScan.ts";
 
 /** One spot where the laser hit a wall, seen from the robot. */
 export interface OutlinePoint extends Point {
-  /** The direction the wall faces, or null at corners and loose spots. */
+  /** The direction the wall faces, towards the robot. Null at corners and loose spots. */
   normal: Point | null;
 }
 
@@ -12,6 +12,8 @@ const WALL_PIECE = 0.2;
 const MAX_NEIGHBOURS = 12;
 /** A piece of wall must be this straight, in metres. */
 const MAX_ROUGHNESS = 0.03;
+/** Two walls face the same way if their directions differ by less than about 45 degrees. */
+const SAME_WAY = 0.7;
 
 /** A laser scan, prepared for comparing it with other scans. */
 export class ScanOutline {
@@ -35,6 +37,15 @@ export class ScanOutline {
     const count = this.points.length;
     const beam = Math.round((angle / (2 * Math.PI)) * count) % count;
     return beam < 0 ? beam + count : beam;
+  }
+
+  /**
+   * Can a wall facing this way be the wall this beam hit? Walls have two sides, and
+   * the robot must not mistake the back of a wall for the front.
+   */
+  facesSameWay(beam: number, normal: Point | null): boolean {
+    const own = this.pointAt(beam)?.normal;
+    return !own || !normal || own.x * normal.x + own.y * normal.y > SAME_WAY;
   }
 
   /** The point of a beam. Counts on past the last beam to the first one. */
@@ -70,6 +81,8 @@ export class ScanOutline {
     const roughness = Math.sqrt(
       piece.reduce((sum, p) => sum + ((p.x - middleX) * normal.x + (p.y - middleY) * normal.y) ** 2, 0) / piece.length,
     );
-    return roughness < MAX_ROUGHNESS ? normal : null;
+    if (roughness > MAX_ROUGHNESS) return null;
+    const facesAway = normal.x * point.x + normal.y * point.y > 0;
+    return facesAway ? { x: -normal.x, y: -normal.y } : normal;
   }
 }

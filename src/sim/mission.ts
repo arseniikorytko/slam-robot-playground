@@ -1,4 +1,6 @@
+import { WheelEstimator } from "../robot/positionEstimator.ts";
 import { Robot } from "../robot/robot.ts";
+import { SelfCorrectingEstimator } from "../robot/selfCorrectingEstimator.ts";
 import { distanceBetween } from "../shared/geometry.ts";
 import type { Building } from "./building.ts";
 import { Simulator } from "./simulator.ts";
@@ -10,6 +12,8 @@ export const DEFAULT_WHEEL_SLIP = 0.005;
 export interface MissionOptions {
   seed?: number;
   wheelSlip?: number;
+  /** Off: the robot only counts its wheel turns, so its map bends. */
+  selfCorrection?: boolean;
 }
 
 /** One robot exploring one building. The website and headless mode both run this. */
@@ -19,9 +23,11 @@ export class Mission {
   /** How far the robot is from where it believes it is, in metres. */
   positionError = 0;
 
-  constructor(building: Building, { seed = DEFAULT_SEED, wheelSlip = DEFAULT_WHEEL_SLIP }: MissionOptions = {}) {
+  constructor(building: Building, options: MissionOptions = {}) {
+    const { seed = DEFAULT_SEED, wheelSlip = DEFAULT_WHEEL_SLIP, selfCorrection = true } = options;
+    const start = building.robotStart;
     this.simulator = new Simulator(building, seed, wheelSlip);
-    this.robot = new Robot(building.shape, building.robotStart);
+    this.robot = new Robot(building.shape, start, selfCorrection ? new SelfCorrectingEstimator(start) : new WheelEstimator(start));
   }
 
   get isFinished(): boolean {

@@ -7,7 +7,8 @@ import { Frontiers } from "./frontiers.ts";
 import { OccupancyMap } from "./occupancyMap.ts";
 import { followPath } from "./pathFollower.ts";
 import { findNearest, findPath, type Path } from "./pathPlanner.ts";
-import { WheelEstimator, type PositionEstimator } from "./positionEstimator.ts";
+import type { PositionEstimator } from "./positionEstimator.ts";
+import { SelfCorrectingEstimator } from "./selfCorrectingEstimator.ts";
 
 export type RobotStatus = "looking around" | "exploring" | "finished";
 
@@ -27,6 +28,8 @@ const PATIENCE_BEFORE_FINISHING = 2;
 const MAX_FRUITLESS_GOALS = 60;
 /** Fewer newly seen cells than this count as "almost nothing". */
 const FRUITLESS_CELLS = 10;
+/** A breadcrumb stands for all the scans around it, so it counts this many times. */
+const VOTES_PER_BREADCRUMB = 5;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
@@ -35,14 +38,15 @@ const PATIENCE_WHEN_BLOCKED = 0.5;
  * It knows only its sensor readings, never the real building.
  */
 export class Robot {
-  readonly map: OccupancyMap;
+  map: OccupancyMap;
+  readonly estimator: PositionEstimator;
   /** Where the robot believes it is. */
   pose: Pose;
   status: RobotStatus = "looking around";
   path: Path | null = null;
   emergencyStops = 0;
 
-  private readonly estimator: PositionEstimator;
+  private correctionsOnMap = 0;
   private readonly ignoredFrontiers = new Set<number>();
   private space: DriveSpace;
   private ticks = 0;
@@ -57,7 +61,7 @@ export class Robot {
   private lastProgress: { pose: Pose; tick: number };
 
   /** The robot is only told how big the plot is and where it starts. */
-  constructor(plot: GridShape, start: Pose, estimator: PositionEstimator = new WheelEstimator(start)) {
+  constructor(plot: GridShape, start: Pose, estimator: PositionEstimator = new SelfCorrectingEstimator(start)) {
     this.map = new OccupancyMap(addBorder(plot, MAP_BORDER.columns, MAP_BORDER.rows));
     this.space = new DriveSpace(this.map);
     this.pose = { ...start };
@@ -69,6 +73,7 @@ export class Robot {
   think(readings: SensorReadings): DriveCommand {
     this.ticks++;
     this.pose = this.estimator.update(readings);
+    if (this.estimator.corrections > this.correctionsOnMap) this.redrawMap(readings);
     this.map.addScan(this.pose, readings.scan);
 
     if (this.status === "finished" || this.ticks < LOOK_AROUND_TICKS) return STAND_STILL;
@@ -86,6 +91,21 @@ export class Robot {
     this.lastPathTick = this.ticks;
     this.fruitlessGoals = 0;
     this.ignoredFrontiers.clear();
+  }
+
+  /** The robot now knows better where it was, so it draws the whole map again. */
+  private redrawMap({ scan }: SensorReadings): void {
+    const knownCells = this.map.knownCells;
+    this.map = new OccupancyMap(this.map.shape);
+    for (const crumb of this.estimator.breadcrumbs) this.map.addScan(crumb.pose, crumb.scan, VOTES_PER_BREADCRUMB);
+    this.map.addScan(this.pose, scan, VOTES_PER_BREADCRUMB);
+
+    // Everything the robot remembers about cells has moved too.
+    this.knownCellsAtLastGoal += this.map.knownCells - knownCells;
+    this.correctionsOnMap = this.estimator.corrections;
+    this.ignoredFrontiers.clear();
+    this.escapePath = null;
+    if (this.status === "exploring") this.plan();
   }
 
   private applyReflex(command: DriveCommand, { scan, wheels }: SensorReadings): DriveCommand {

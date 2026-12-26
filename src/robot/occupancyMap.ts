@@ -58,26 +58,30 @@ export class OccupancyMap {
     return { x: this.shiftX[index], y: this.shiftY[index] };
   }
 
-  /** Adds one laser scan, taken from the place where the robot believes it is. */
-  addScan(pose: Pose, scan: LaserScan): void {
+  /**
+   * Adds one laser scan, taken from the place where the robot believes it is.
+   * With `votes` it counts as several scans, for when only a few were saved.
+   */
+  addScan(pose: Pose, scan: LaserScan, votes = 1): void {
+    const shiftRate = 1 - (1 - SHIFT_RATE) ** votes;
     // Per cell: beams that hit it (counted extra) minus beams that passed through it.
     const balance = new Map<number, number>();
     const count = (index: number, amount: number) => balance.set(index, (balance.get(index) ?? 0) + amount);
 
     for (const beam of scan.beams) {
-      const { freeCells, wallCell } = this.readBeam(pose, beam);
+      const { freeCells, wallCell } = this.readBeam(pose, beam, shiftRate);
       for (const index of freeCells) count(index, -1);
       if (wallCell !== null) count(wallCell, HIT_WEIGHT);
     }
 
     // Each cell gets one vote per scan, decided by the majority of its beams.
     for (const [index, hitsMinusPasses] of balance) {
-      if (hitsMinusPasses !== 0) this.vote(index, hitsMinusPasses > 0 ? WALL_VOTE : FREE_VOTE);
+      if (hitsMinusPasses !== 0) this.vote(index, votes * (hitsMinusPasses > 0 ? WALL_VOTE : FREE_VOTE));
     }
   }
 
   /** Which cells did this beam pass through, and which one did it hit? */
-  private readBeam(pose: Pose, beam: LaserBeam): { freeCells: number[]; wallCell: number | null } {
+  private readBeam(pose: Pose, beam: LaserBeam, shiftRate: number): { freeCells: number[]; wallCell: number | null } {
     const cells: number[] = [];
     const edges: number[] = []; // the distance at which the beam enters each cell
     const furthest = beam.hit ? beam.distance + 2 * MIN_EDGE_SPACING : beam.distance;
@@ -98,7 +102,7 @@ export class OccupancyMap {
       edges[hit] - (edges[hit - 1] ?? -Infinity) >= MIN_EDGE_SPACING &&
       (edges[hit + 1] ?? Infinity) - edges[hit] >= MIN_EDGE_SPACING;
     if (isClear) {
-      this.updateShift(cells[hit], pose.heading + beam.angle, beam.distance - edges[hit]);
+      this.updateShift(cells[hit], pose.heading + beam.angle, beam.distance - edges[hit], shiftRate);
       return { freeCells: cells.slice(0, hit), wallCell: cells[hit] };
     }
     const certain = cells.filter((_, i) => (edges[i + 1] ?? Infinity) <= beam.distance - MIN_EDGE_SPACING);
@@ -106,9 +110,9 @@ export class OccupancyMap {
   }
 
   /** Slowly moves the cell towards the measured hit, so noise averages out. */
-  private updateShift(index: number, angle: number, distance: number): void {
-    this.shiftX[index] += (Math.cos(angle) * distance - this.shiftX[index]) * SHIFT_RATE;
-    this.shiftY[index] += (Math.sin(angle) * distance - this.shiftY[index]) * SHIFT_RATE;
+  private updateShift(index: number, angle: number, distance: number, rate: number): void {
+    this.shiftX[index] += (Math.cos(angle) * distance - this.shiftX[index]) * rate;
+    this.shiftY[index] += (Math.sin(angle) * distance - this.shiftY[index]) * rate;
   }
 
   private vote(index: number, amount: number): void {

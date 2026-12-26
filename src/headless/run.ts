@@ -5,15 +5,15 @@ import { HELP, readOptions, type Options } from "./options.ts";
 import { describeResults, drawMapAsText } from "./report.ts";
 
 /** Runs one building and prints the results. Returns true if the robot finished without crashing. */
-function runBuilding(file: string, { seed, wheelSlip, maxTime, showMap }: Options): boolean {
+function runBuilding(file: string, { seed, wheelSlip, selfCorrection, maxTime, showMap }: Options): boolean {
   const building = fromBuildingFile(JSON.parse(readFileSync(file, "utf8")));
-  const mission = new Mission(building, { seed, wheelSlip });
+  const mission = new Mission(building, { seed, wheelSlip, selfCorrection });
 
   const startedAt = performance.now();
   while (!mission.isFinished && mission.simulator.time < maxTime) mission.tick();
   const realSeconds = (performance.now() - startedAt) / 1000;
 
-  console.log(`${describeResults(mission, { seed, wheelSlip }, realSeconds)}\n`);
+  console.log(`${describeResults(mission, { seed, wheelSlip, selfCorrection }, realSeconds)}\n`);
   if (showMap) console.log(`${drawMapAsText(mission)}\n`);
   return mission.isFinished && mission.simulator.crashes.length === 0;
 }

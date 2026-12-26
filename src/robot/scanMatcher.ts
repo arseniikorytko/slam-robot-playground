@@ -1,4 +1,4 @@
-import { normalizeAngle, relativeTo, type Pose } from "../shared/geometry.ts";
+import { normalizeAngle, relativeTo, type Point, type Pose } from "../shared/geometry.ts";
 import { addMatrices, diagonal, invert, multiply, type Matrix3, type Vector3 } from "./matrix3.ts";
 import type { ScanOutline } from "./scanOutline.ts";
 
@@ -30,13 +30,18 @@ export interface Expectation {
 const SEARCH_STEP = 0.12;
 const SEARCH_ANGLE_STEP = 0.06;
 const GUESSES_TO_REFINE = 3;
+const DETOUR_COST = 0.5;
 /** Pairs of points further apart than this don't belong together. It gets stricter while refining. */
 const PAIR_DISTANCES = [0.3, 0.2, 0.12, 0.08, 0.06, 0.05, 0.05, 0.05];
 /** Typical distance between two scans of the same wall. Generous, so we never feel too sure. */
-const POINT_ERROR = 0.03;
+const POINT_ERROR = 0.02;
+/** A direction with less than this share of the support of the best direction is ignored. */
+const WEAK_DIRECTION = 0.02;
 /** At least this many beams must agree, and this share of all beams that can be compared. */
 const MIN_AGREEING_BEAMS = 45;
-const MIN_AGREEMENT = 0.85;
+const MIN_AGREEMENT = 0.88;
+/** How many (squared) times the expected error two positions must be apart to count as different. */
+const DIFFERENT = 50;
 
 /** Finds how the robot moved between two scans, or null if they don't clearly fit together. */
 export function matchScans(
@@ -46,8 +51,7 @@ export function matchScans(
   area: SearchArea,
   expectation: Expectation | null = null,
 ): Match | null {
-  let best: Match | null = null;
-  let bestAgreement = MIN_AGREEMENT;
+  const fits: { match: Match; agreement: number }[] = [];
   for (const start of findPromisingGuesses(first, second, guess, area)) {
     const match = refine(first, second, start, expectation);
     if (!match) continue;
@@ -55,12 +59,21 @@ export function matchScans(
     const back = compareScans(second, first, relativeTo(match.step, { x: 0, y: 0, heading: 0 }), 0.06, 1);
     if (Math.min(there.agreeing, back.agreeing) < MIN_AGREEING_BEAMS) continue;
     const agreement = Math.min(shareOf(there), shareOf(back));
-    if (agreement > bestAgreement) {
-      best = match;
-      bestAgreement = agreement;
-    }
+    const isInArea = Math.hypot(match.step.x - guess.x, match.step.y - guess.y) <= area.distance + SEARCH_STEP;
+    if (isInArea && agreement > MIN_AGREEMENT) fits.push({ match, agreement });
   }
-  return best;
+  if (fits.length === 0) return null;
+
+  const best = fits.reduce((a, b) => (b.agreement > a.agreement ? b : a)).match;
+  // If a clearly different position fits too, we can't know which one is right.
+  return fits.some(({ match }) => isDifferent(best, match.step)) ? null : best;
+}
+
+/** Compares two positions, but only in the directions that the walls say something about. */
+function isDifferent({ step, certainty }: Match, other: Pose): boolean {
+  const gap: Vector3 = [other.x - step.x, other.y - step.y, normalizeAngle(other.heading - step.heading)];
+  const pull = multiply(certainty, gap);
+  return gap[0] * pull[0] + gap[1] * pull[1] + gap[2] * pull[2] > DIFFERENT;
 }
 
 interface Comparison {
@@ -92,6 +105,7 @@ export function compareScans(
     if (!point) continue;
     const x = step.x + cos * point.x - sin * point.y;
     const y = step.y + sin * point.x + cos * point.y;
+    const normal = point.normal && turnBy(cos, sin, point.normal);
     const distance = Math.hypot(x, y);
     const beam = first.beamTowards(Math.atan2(y, x));
 
@@ -101,7 +115,8 @@ export function compareScans(
       const neighbour = (beam + offset + count) % count;
       const measured = first.distances[neighbour];
       shortest = Math.min(shortest, measured);
-      if (first.points[neighbour] && Math.abs(measured - distance) < tolerance) isSeen = true;
+      if (!first.points[neighbour] || Math.abs(measured - distance) > tolerance) continue;
+      if (first.facesSameWay(neighbour, normal)) isSeen = true;
     }
     if (isSeen) result.agreeing++;
     else if (distance < shortest - tolerance) result.conflicting++;
@@ -125,12 +140,22 @@ function findPromisingGuesses(first: ScanOutline, second: ScanOutline, guess: Po
           heading: guess.heading + a * SEARCH_ANGLE_STEP,
         };
         const { agreeing, conflicting } = compareScans(first, second, step, 0.12, 4);
-        options.push({ step, score: agreeing - conflicting });
+        // If several places fit equally well, as in a corridor, prefer the one closest to the guess.
+        const detour = Math.hypot(i, j) + Math.abs(a);
+        options.push({ step, score: agreeing - conflicting - detour * DETOUR_COST });
       }
     }
   }
   options.sort((a, b) => b.score - a.score);
-  return options.slice(0, GUESSES_TO_REFINE).map(({ step }) => step);
+
+  // Neighbours lead to the same result, so pick guesses that are really different.
+  const chosen: Pose[] = [];
+  for (const { step } of options) {
+    if (chosen.length === GUESSES_TO_REFINE) break;
+    const isNew = chosen.every((other) => Math.hypot(other.x - step.x, other.y - step.y) > 1.5 * SEARCH_STEP);
+    if (isNew) chosen.push(step);
+  }
+  return chosen;
 }
 
 /**
@@ -152,7 +177,8 @@ function refine(first: ScanOutline, second: ScanOutline, start: Pose, expectatio
       if (!point) continue;
       const x = cos * point.x - sin * point.y;
       const y = sin * point.x + cos * point.y;
-      const wall = closestWall(first, x + step.x, y + step.y, maxDistance);
+      const normal = point.normal && turnBy(cos, sin, point.normal);
+      const wall = closestWall(first, x + step.x, y + step.y, normal, maxDistance);
       if (!wall?.normal) continue;
 
       // Only the distance to the wall counts, so points may slide along it.
@@ -167,6 +193,7 @@ function refine(first: ScanOutline, second: ScanOutline, start: Pose, expectatio
       }
     }
 
+    forgetWeakDirection(sums, pull);
     certainty = sums;
     let total = addMatrices(sums, diagonal(1, 1, 1)); // the small extra keeps the sums solvable
     if (expectation) {
@@ -185,7 +212,38 @@ function refine(first: ScanOutline, second: ScanOutline, start: Pose, expectatio
   return Number.isFinite(step.x + step.y + step.heading) ? { step, certainty } : null;
 }
 
-function closestWall(scan: ScanOutline, x: number, y: number, maxDistance: number) {
+/**
+ * In a corridor, noise makes it seem as if the walls say a little about how far along
+ * we are. If one direction has hardly any support compared to the other, ignore it.
+ */
+function forgetWeakDirection(sums: Matrix3, pull: Vector3): void {
+  const [xx, xy, , , yy] = sums;
+  const middle = (xx + yy) / 2;
+  const spread = Math.hypot((xx - yy) / 2, xy);
+  if (middle - spread > WEAK_DIRECTION * (middle + spread)) return;
+
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2;
+  const weak = [Math.cos(angle), Math.sin(angle)];
+  for (let column = 0; column < 3; column++) {
+    const part = weak[0] * sums[column] + weak[1] * sums[3 + column];
+    sums[column] -= weak[0] * part;
+    sums[3 + column] -= weak[1] * part;
+  }
+  for (let row = 0; row < 3; row++) {
+    const part = weak[0] * sums[row * 3] + weak[1] * sums[row * 3 + 1];
+    sums[row * 3] -= weak[0] * part;
+    sums[row * 3 + 1] -= weak[1] * part;
+  }
+  const part = weak[0] * pull[0] + weak[1] * pull[1];
+  pull[0] -= weak[0] * part;
+  pull[1] -= weak[1] * part;
+}
+
+function turnBy(cos: number, sin: number, { x, y }: Point): Point {
+  return { x: cos * x - sin * y, y: sin * x + cos * y };
+}
+
+function closestWall(scan: ScanOutline, x: number, y: number, normal: Point | null, maxDistance: number) {
   const beam = scan.beamTowards(Math.atan2(y, x));
   // The closer the wall, the more beams fit within the same distance.
   const reach = Math.min(20, 1 + Math.ceil((maxDistance / Math.max(0.2, Math.hypot(x, y))) * (scan.points.length / 6.28)));
@@ -195,7 +253,7 @@ function closestWall(scan: ScanOutline, x: number, y: number, maxDistance: numbe
     const point = scan.pointAt(beam + offset);
     if (!point) continue;
     const distance = Math.hypot(point.x - x, point.y - y);
-    if (distance < shortest) {
+    if (distance < shortest && scan.facesSameWay(beam + offset, normal)) {
       closest = point;
       shortest = distance;
     }
