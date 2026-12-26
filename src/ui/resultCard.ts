@@ -33,10 +33,9 @@ export class ResultCard {
     element("result-parts").replaceChildren(
       ...parts.map(({ label, points, max }) => {
         const row = document.createElement("li");
-        const bar = document.createElement("meter");
-        bar.max = max;
-        bar.value = points;
-        bar.ariaLabel = label;
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        bar.style.setProperty("--filled", `${(points / max) * 100}%`);
         const value = document.createElement("span");
         value.textContent = `${points} / ${max}`;
         row.append(label, bar, value);

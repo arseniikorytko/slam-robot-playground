@@ -5,7 +5,7 @@ import { element } from "./dom.ts";
 /** Scoring looks at the whole building, so do it only a few times per second. */
 const SCORE_INTERVAL_MS = 250;
 
-/** The row of numbers below the panels. */
+/** The robot's status at the top and the row of numbers below the panels. */
 export class StatsBar {
   private score: Score = { explored: 0, floorArea: 0, foundWalls: 0, trueWalls: 0, accuracy: 0 };
   private nextScoreAt = 0;
@@ -21,7 +21,8 @@ export class StatsBar {
     const status = isPlaying || isFinished ? robot.status : hasStarted ? "paused" : "ready";
 
     element("stat-status").textContent = status[0].toUpperCase() + status.slice(1);
-    element("stat-status").classList.toggle("good", isFinished);
+    element("stat-status").classList.toggle("active", isPlaying);
+    element("stat-status").classList.toggle("done", isFinished);
     // Round down, so it never says 100% too early.
     element("stat-explored").textContent = `${Math.floor(this.score.explored * 100)}%`;
     element("stat-accuracy").textContent = hasStarted ? `${(Math.floor(this.score.accuracy * 10000) / 100).toFixed(2)}%` : "–";

@@ -40,6 +40,8 @@ with it before starting the next one.
 - Fixed random seed wherever there is randomness, so every run can be repeated.
 - Test the laser, map updates, path planning and emergency stop.
 - Polished look: dark theme, smooth animation, good enough for a README GIF.
+- Page style: one flat control console. Thin lines, monospace font, square corners. No cards, shadows or gradients.
+  The accent green only marks what is active or important (tool, Start, map accuracy).
 
 ## Agent rules
 - Build everything in the main session, one step at a time. Never several agents editing code.

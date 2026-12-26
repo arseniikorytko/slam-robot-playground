@@ -9,105 +9,118 @@
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
-    <header>
-      <h1>Can you break this robot?</h1>
-      <p>Draw a building. The robot explores it blind and draws its own map.</p>
-    </header>
+    <div class="console">
+      <header>
+        <h1>Can you break this robot?</h1>
+        <p>Draw a building. The robot explores it blind and draws its own map.</p>
+        <output id="stat-status"></output>
+      </header>
 
-    <main class="panels">
-      <section class="panel">
-        <div class="panel-title">
-          <h2>Real world</h2>
-          <span>only you can see this</span>
-        </div>
-        <canvas id="world-canvas"></canvas>
-        <div class="toolbar">
-          <div class="button-group">
-            <button data-tool="draw-wall" aria-pressed="true" aria-description="Drag to draw a solid wall. The robot's laser sees it, so the robot drives around it.">Draw wall</button>
-            <button data-tool="draw-glass" aria-pressed="false" aria-description="Drag to draw a glass wall. The laser goes straight through it, so the robot only finds it by bumping into it.">Draw glass</button>
-            <button data-tool="erase" aria-pressed="false">Erase</button>
-            <button data-tool="place-robot" aria-pressed="false">Place robot</button>
+      <main>
+        <section>
+          <div class="section-title">
+            <h2>Real world</h2>
+            <span>only you can see this</span>
           </div>
-          <div class="button-group">
-            <button id="example">Example</button>
-            <button id="clear">Clear</button>
-            <button id="save">Save</button>
-            <button id="open">Open</button>
+          <canvas id="world-canvas"></canvas>
+          <div class="controls">
+            <div class="button-group">
+              <button data-tool="draw-wall" aria-pressed="true" aria-description="Drag to draw a solid wall. The robot's laser sees it, so the robot drives around it.">Draw wall</button>
+              <button data-tool="draw-glass" aria-pressed="false" aria-description="Drag to draw a glass wall. The laser goes straight through it, so the robot only finds it by bumping into it.">Draw glass</button>
+              <button data-tool="erase" aria-pressed="false">Erase</button>
+              <button data-tool="place-robot" aria-pressed="false">Place robot</button>
+            </div>
+            <div class="button-group">
+              <button id="example">Example</button>
+              <button id="clear">Clear</button>
+              <button id="save">Save</button>
+              <button id="open">Open</button>
+            </div>
+            <input id="file-picker" type="file" accept=".json" hidden />
           </div>
-          <input id="file-picker" type="file" accept=".json" hidden />
-        </div>
-        <p id="sealed-warning" class="warning" role="alert" hidden>
-          <strong>The robot can never see the red walls.</strong>
-          Sealed glass keeps it too far away. Erase a door of at least 60 cm in the glass, then press Start.
-        </p>
-      </section>
+          <p id="sealed-warning" class="warning" role="alert" hidden>
+            <strong>The robot can never see the red walls.</strong>
+            Sealed glass keeps it too far away. Erase a door of at least 60 cm in the glass, then press Start.
+          </p>
+          <p class="hint">Hold <kbd>Shift</kbd> for a straight line.</p>
+        </section>
 
-      <section class="panel">
-        <div class="panel-title">
-          <h2>Robot's map</h2>
-          <span>everything the robot knows</span>
-          <ul class="legend">
-            <li class="unknown">Unknown</li>
-            <li class="free">Free</li>
-            <li class="wall">Wall</li>
-            <li class="glass" title="The robot bumped into something that its laser can't see.">Glass</li>
-          </ul>
-        </div>
-        <div class="map-frame">
-          <canvas id="map-canvas"></canvas>
-          <div id="result" class="result" role="status" hidden>
-            <button id="result-close" aria-label="Close">×</button>
-            <p>How hard was your building?</p>
-            <strong id="result-level"></strong>
-            <p class="points"><span id="result-points"></span> of 100 points</p>
-            <p id="result-broken">The robot crashed. You broke it!</p>
-            <ul id="result-parts"></ul>
+        <section>
+          <div class="section-title">
+            <h2>Robot's map</h2>
+            <span>everything the robot knows</span>
+            <ul class="legend">
+              <li class="unknown">Unknown</li>
+              <li class="free">Free</li>
+              <li class="wall">Wall</li>
+              <li class="glass" title="The robot bumped into something that its laser can't see.">Glass</li>
+            </ul>
           </div>
-        </div>
-        <div class="toolbar">
-          <div class="button-group">
-            <button id="start" class="primary">Start</button>
-            <button id="reset">Reset</button>
+          <div class="map-frame">
+            <canvas id="map-canvas"></canvas>
+            <div id="result" class="result" role="status" hidden>
+              <button id="result-close" aria-label="Close">×</button>
+              <p>How hard was your building?</p>
+              <strong id="result-level"></strong>
+              <p><span id="result-points"></span> of 100 points</p>
+              <p id="result-broken">The robot crashed. You broke it!</p>
+              <ul id="result-parts"></ul>
+            </div>
           </div>
-          <div class="slider" title="How badly the wheels slip. The robot counts its wheel turns to know where it is.">
-            <label for="slip">Wheel slip</label>
-            <input id="slip" type="range" min="0" max="2" step="0.05" />
-            <span><input id="slip-number" type="number" min="0" max="10" step="any" aria-label="Wheel slip in percent" /> %</span>
+          <div class="controls">
+            <div class="button-group">
+              <button id="start" class="primary">Start</button>
+              <button id="reset">Reset</button>
+            </div>
+            <div class="slider" title="How badly the wheels slip. The robot counts its wheel turns to know where it is.">
+              <label for="slip">Wheel slip</label>
+              <input id="slip" type="range" min="0" max="2" step="0.05" />
+              <span><input id="slip-number" type="number" min="0" max="10" step="any" aria-label="Wheel slip in percent" /> %</span>
+            </div>
+            <label class="slider">
+              Speed
+              <input id="speed" type="range" min="0" max="5" step="1" value="2" />
+              <output id="speed-label" for="speed"></output>
+            </label>
           </div>
-          <label class="slider">
-            Speed
-            <input id="speed" type="range" min="0" max="5" step="1" value="2" />
-            <output id="speed-label" for="speed"></output>
-          </label>
-          <label class="checkbox" title="Changing this starts over."><input id="correction" type="checkbox" checked /> Self-correction</label>
-          <label class="checkbox"><input id="compare" type="checkbox" /> Show the real walls</label>
-        </div>
-      </section>
-    </main>
+          <div class="controls switches">
+            <label title="Changing this starts over."><input id="correction" type="checkbox" checked /> Self-correction</label>
+            <label><input id="compare" type="checkbox" /> Show the real walls</label>
+          </div>
+        </section>
+      </main>
 
-    <dl class="stats">
-      <div><dt>Robot</dt><dd id="stat-status"></dd></div>
-      <div><dt>Explored</dt><dd id="stat-explored"></dd></div>
-      <div><dt>Simulated time</dt><dd id="stat-time"></dd></div>
-      <div><dt>Distance</dt><dd id="stat-distance"></dd></div>
-      <div><dt>Position error</dt><dd id="stat-error"></dd></div>
-      <div><dt>Places recognized</dt><dd id="stat-recognized"></dd></div>
-      <div class="highlight" tabindex="0" aria-description="F1 score over wall cells: 2PR / (P + R). Precision P is the share of drawn walls that exist, recall R the share of real walls that were drawn. Tolerance: 1 cell (10 cm). Unexplored areas are excluded."><dt>Map accuracy</dt><dd id="stat-accuracy"></dd></div>
-      <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
-      <div title="Touching glass. The robot has no other way to find it."><dt>Bumps</dt><dd id="stat-bumps"></dd></div>
-      <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
+      <dl class="stats">
+        <div class="highlight" tabindex="0" aria-description="F1 score over wall cells: 2PR / (P + R). Precision P is the share of drawn walls that exist, recall R the share of real walls that were drawn. Tolerance: 1 cell (10 cm). Unexplored areas are excluded."><dt>Map accuracy</dt><dd id="stat-accuracy"></dd></div>
+        <div><dt>Explored</dt><dd id="stat-explored"></dd></div>
+        <div><dt>Simulated time</dt><dd id="stat-time"></dd></div>
+        <div><dt>Distance</dt><dd id="stat-distance"></dd></div>
+        <div><dt>Position error</dt><dd id="stat-error"></dd></div>
+        <div><dt>Recognized</dt><dd id="stat-recognized"></dd></div>
+        <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
+        <div title="Touching glass. The robot has no other way to find it."><dt>Bumps</dt><dd id="stat-bumps"></dd></div>
+        <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
+      </dl>
+    </div>
+
+    <dl class="notes">
+      <div>
+        <dt>Ghost</dt>
+        <dd>The dashed robot is where it thinks it is. Its wheels slip, so the guess drifts.</dd>
+      </div>
+      <div>
+        <dt>Self-correction</dt>
+        <dd>It drops breadcrumbs (dots). When it recognizes one (green lines), it corrects its whole map. Switch it off to see the map bend.</dd>
+      </div>
+      <div>
+        <dt>Glass</dt>
+        <dd>The laser goes straight through. Leave a door in it when there are walls behind it that the laser can't reach.</dd>
+      </div>
+      <div>
+        <dt>Editing</dt>
+        <dd>You can draw while the robot drives, but it only notices what its laser can see. Reset starts over.</dd>
+      </div>
     </dl>
-
-    <p class="tip">
-      The dashed ghost is where the robot <em>thinks</em> it is. Its wheels slip, but it drops breadcrumbs (dots) and corrects its whole map when it recognizes one (green lines).
-      Switch off <em>Self-correction</em> to see the map bend.
-      <br />
-      The laser goes straight through <em>glass</em>, so the robot only finds it by bumping into it.
-      Leave a door in it when there are walls behind it that the laser can't reach.
-      <br />
-      Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving,
-      but it only notices changes that its laser can see. Press Reset for a fresh start.
-    </p>
 
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
