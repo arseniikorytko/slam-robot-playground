@@ -125,6 +125,38 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
+/* Explains a button while the mouse is over it. Screen readers read the same text. */
+button[aria-description] {
+  position: relative;
+}
+
+button[aria-description]::after {
+  content: attr(aria-description);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 1;
+  width: 250px;
+  padding: 8px 12px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--text);
+  background: #1a2233;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s 0.2s, visibility 0.15s 0.2s;
+}
+
+button[aria-description]:hover::after,
+button[aria-description]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
 button.primary {
   min-width: 84px;
   font-weight: 600;
