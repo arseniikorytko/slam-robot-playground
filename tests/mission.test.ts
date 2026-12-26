@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { Mission } from "../src/sim/mission.ts";
+import type { PositionEstimator } from "../src/robot/positionEstimator.ts";
+import { Robot } from "../src/robot/robot.ts";
+import { Simulator } from "../src/sim/simulator.ts";
 import { scoreMap } from "../src/sim/scoring.ts";
 import type { Building } from "../src/sim/building.ts";
 import { addWall, emptyBuilding, explore } from "./helpers.ts";
@@ -26,10 +30,11 @@ describe("mission with perfect wheels", () => {
   });
 
   it("knows exactly where it is when the wheels never slip", () => {
-    const { robot, simulator } = explore(twoRooms(), { wheelSlip: 0 });
-    robot.think(simulator.readSensors());
-    expect(robot.pose.x).toBeCloseTo(simulator.truePose.x, 6);
-    expect(robot.pose.y).toBeCloseTo(simulator.truePose.y, 6);
+    const mission = new Mission(twoRooms(), { wheelSlip: 0 });
+    for (let tick = 0; tick < 1000; tick++) {
+      mission.tick();
+      expect(mission.positionError).toBeCloseTo(0, 6);
+    }
   });
 
   it("repeats exactly with the same seed", () => {
@@ -65,5 +70,15 @@ describe("mission with slipping wheels", () => {
     expect(mission.isFinished).toBe(true);
     expect(mission.simulator.crashes).toEqual([]);
     expect(mission.positionError).toBeGreaterThan(0.05);
+  });
+
+  it("survives believing that it is far outside its own map", () => {
+    const building = twoRooms();
+    const simulator = new Simulator(building, 1);
+    const veryLost: PositionEstimator = { update: () => ({ x: -50, y: 90, heading: 1 }) };
+    const robot = new Robot(building.shape, building.robotStart, veryLost);
+    for (let tick = 0; tick < 200; tick++) simulator.move(robot.think(simulator.readSensors()));
+    expect(robot.status).toBe("finished");
+    expect(simulator.crashes).toEqual([]);
   });
 });

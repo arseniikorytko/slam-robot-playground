@@ -115,4 +115,13 @@ Stage 2:
 - [x] 2. Slipping wheels + tests
 - [x] 3. Ghost, slip slider, position error, real-walls overlay
 - [x] 4. `--slip` in headless mode
-- [ ] 5. robot-tester round, fixes
+- [x] 5. robot-tester: 353 runs, 0 crashes, 0 unfinished, longest standstill 5.8 s
+
+**Stage 2 is done. Waiting for the user to play with it and approve Stage 3.**
+
+Benchmark for Stage 3 (default slip 0.5%). These come from the bent map, so they
+were left alone on purpose. Correcting the position should improve all of them:
+- 50 random buildings: median position error 1.79 m, median explored 95%.
+- Maze: only 36-84% explored over 15 seeds, because doubled walls close real openings.
+- Long corridor: explored after 15-45 s, but keeps driving up and down for 100-150 s.
+- Example building, seed 1: 1.98 m position error, 93% explored, 79% accuracy.

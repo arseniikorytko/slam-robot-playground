@@ -16,6 +16,8 @@ export interface MissionOptions {
 export class Mission {
   readonly simulator: Simulator;
   readonly robot: Robot;
+  /** How far the robot is from where it believes it is, in metres. */
+  positionError = 0;
 
   constructor(building: Building, { seed = DEFAULT_SEED, wheelSlip = DEFAULT_WHEEL_SLIP }: MissionOptions = {}) {
     this.simulator = new Simulator(building, seed, wheelSlip);
@@ -26,14 +28,11 @@ export class Mission {
     return this.robot.status === "finished";
   }
 
-  /** How far the robot is from where it believes it is, in metres. */
-  get positionError(): number {
-    return distanceBetween(this.simulator.truePose, this.robot.pose);
-  }
-
   tick(): void {
     const readings = this.simulator.readSensors();
     const command = this.robot.think(readings);
+    // Compare before moving on, while guess and reality are from the same moment.
+    this.positionError = distanceBetween(this.simulator.truePose, this.robot.pose);
     this.simulator.move(command);
   }
 }
