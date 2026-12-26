@@ -1,5 +1,7 @@
 import exampleFile from "../../buildings/example.json";
 import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
+import { createRandom } from "../shared/random.ts";
+import { scanWithLaser } from "../sim/laser.ts";
 import { BuildingEditor, type Tool } from "./buildingEditor.ts";
 import { downloadBuilding, readBuilding } from "./buildingFiles.ts";
 import { CanvasSurface } from "./canvasSurface.ts";
@@ -51,8 +53,10 @@ filePicker.addEventListener("change", async () => {
   filePicker.value = ""; // so the same file can be opened again
 });
 
+const random = createRandom(1);
+
 function drawFrame(): void {
-  worldView.draw(building, building.robotStart);
+  worldView.draw(building, building.robotStart, scanWithLaser(building, building.robotStart, random));
   requestAnimationFrame(drawFrame);
 }
 requestAnimationFrame(drawFrame);

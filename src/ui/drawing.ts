@@ -1,4 +1,5 @@
 import type { Pose } from "../shared/geometry.ts";
+import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 import { COLORS } from "./theme.ts";
@@ -17,6 +18,31 @@ export function drawMetreGrid({ context, widthInMetres, heightInMetres }: Canvas
   context.strokeStyle = COLORS.gridLine;
   context.lineWidth = 0.02;
   context.stroke();
+}
+
+export function drawLaserBeams({ context }: CanvasSurface, pose: Pose, scan: LaserScan): void {
+  const endOf = (beam: LaserScan["beams"][number]) => ({
+    x: pose.x + Math.cos(pose.heading + beam.angle) * beam.distance,
+    y: pose.y + Math.sin(pose.heading + beam.angle) * beam.distance,
+  });
+
+  context.beginPath();
+  for (const beam of scan.beams) {
+    const end = endOf(beam);
+    context.moveTo(pose.x, pose.y);
+    context.lineTo(end.x, end.y);
+  }
+  context.strokeStyle = COLORS.beam;
+  context.lineWidth = 0.02;
+  context.stroke();
+
+  // A dot wherever a beam hits something.
+  context.fillStyle = COLORS.beamHit;
+  for (const beam of scan.beams) {
+    if (!beam.hit) continue;
+    const end = endOf(beam);
+    context.fillRect(end.x - 0.025, end.y - 0.025, 0.05, 0.05);
+  }
 }
 
 export function drawRobot({ context }: CanvasSurface, pose: Pose): void {
