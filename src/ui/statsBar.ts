@@ -23,7 +23,7 @@ export class StatsBar {
     element("stat-status").classList.toggle("good", isFinished);
     // Round down, so it never says 100% too early.
     element("stat-explored").textContent = `${Math.floor(this.score.explored * 100)}%`;
-    element("stat-accuracy").textContent = hasStarted ? `${Math.floor(this.score.accuracy * 100)}%` : "–";
+    element("stat-accuracy").textContent = hasStarted ? `${(Math.floor(this.score.accuracy * 10000) / 100).toFixed(2)}%` : "–";
     element("stat-recognized").textContent = String(robot.estimator.recognized.length);
     element("stat-error").textContent = `${positionError.toFixed(2)} m`;
     element("stat-time").textContent = formatTime(simulator.time);
