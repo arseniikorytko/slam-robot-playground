@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Draw a building, then watch a robot explore it blind and draw its own map." />
     <title>Can you break this robot?</title>
+    <script>
+      // Runs before the page appears, so a bright page never flashes dark first.
+      document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "dark";
+    </script>
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
@@ -14,6 +18,10 @@
         <h1>Can you break this robot?</h1>
         <p>Draw a building. The robot explores it blind and draws its own map.</p>
         <output id="stat-status"></output>
+        <div class="button-group">
+          <button data-set-theme="dark" aria-pressed="false">Dark</button>
+          <button data-set-theme="bright" aria-pressed="false">Bright</button>
+        </div>
       </header>
 
       <main>

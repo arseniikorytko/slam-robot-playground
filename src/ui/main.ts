@@ -13,7 +13,10 @@ import { MissionPlayer } from "./missionPlayer.ts";
 import { ResultCard } from "./resultCard.ts";
 import { SealedGlassWarning } from "./sealedGlassWarning.ts";
 import { StatsBar } from "./statsBar.ts";
+import { setUpThemeSwitch } from "./themeSwitch.ts";
 import { WorldView } from "./worldView.ts";
+
+setUpThemeSwitch();
 
 let building = fromBuildingFile(exampleFile);
 const player = new MissionPlayer(building);

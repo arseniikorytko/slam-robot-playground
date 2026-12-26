@@ -42,6 +42,8 @@ with it before starting the next one.
 - Polished look: dark theme, smooth animation, good enough for a README GIF.
 - Page style: one flat control console. Thin lines, monospace font, square corners. No cards, shadows or gradients.
   The accent green only marks what is active or important (tool, Start, map accuracy).
+- Two themes, dark (default) and bright. Every new color needs both: page colors in `style.css`, canvas colors in
+  `theme.ts`. Read `COLORS` while drawing, never store it, because it changes with the switch.
 
 ## Agent rules
 - Build everything in the main session, one step at a time. Never several agents editing code.

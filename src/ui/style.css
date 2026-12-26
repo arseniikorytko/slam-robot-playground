@@ -7,12 +7,37 @@
   --text: #dfe5f0;
   --muted: #8b97ae;
   --accent: #37d6c0;
+  --accent-hover: #7be8d8;
   --alarm: #ff6b81;
+
+  /* These four match the map colors in theme.ts. */
+  --map-unknown: rgb(11, 15, 23);
+  --map-free: rgb(29, 52, 79);
+  --map-wall: rgb(255, 184, 92);
+  --map-glass: rgb(84, 160, 210);
 
   color-scheme: dark;
   font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   color: var(--text);
   background: var(--background);
+}
+
+[data-theme="bright"] {
+  --background: #f3f5f8;
+  --raised: #ffffff;
+  --line: #c5cddb;
+  --text: #1a2233;
+  --muted: #566176;
+  --accent: #007a6a;
+  --accent-hover: #006154;
+  --alarm: #c4203f;
+
+  --map-unknown: rgb(214, 220, 229);
+  --map-free: rgb(252, 253, 254);
+  --map-wall: rgb(204, 112, 10);
+  --map-glass: rgb(74, 150, 208);
+
+  color-scheme: light;
 }
 
 * {
@@ -127,21 +152,20 @@ section + section {
   outline: 1px solid var(--line);
 }
 
-/* These match the map colors in theme.ts. */
 .legend .unknown::before {
-  background: rgb(11, 15, 23);
+  background: var(--map-unknown);
 }
 
 .legend .free::before {
-  background: rgb(29, 52, 79);
+  background: var(--map-free);
 }
 
 .legend .wall::before {
-  background: rgb(255, 184, 92);
+  background: var(--map-wall);
 }
 
 .legend .glass::before {
-  background: rgb(84, 160, 210);
+  background: var(--map-glass);
 }
 
 canvas {
@@ -226,7 +250,7 @@ button.primary {
 }
 
 button.primary:hover {
-  background: #7be8d8;
+  background: var(--accent-hover);
 }
 
 button:disabled,

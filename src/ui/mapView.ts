@@ -8,12 +8,6 @@ import { CellLayer } from "./cellLayer.ts";
 import { drawBreadcrumbs, drawMetreGrid, drawPath, drawRealWalls, drawRobot, drawTrail } from "./drawing.ts";
 import { COLORS, type Rgb } from "./theme.ts";
 
-const CELL_COLORS: Record<CellState, Rgb> = {
-  unknown: COLORS.unknown,
-  free: COLORS.mapFree,
-  wall: COLORS.mapWall,
-  glass: COLORS.glass,
-};
 /** How quickly a newly discovered cell fades in. */
 const FADE = 0.15;
 /** How quickly corrected breadcrumbs move to their new place, and how far they may glide, in metres. */
@@ -36,7 +30,13 @@ export class MapView {
   /** Pass `realBuilding` to show its walls on top, for comparison. */
   draw({ map, path, estimator }: Robot, believedPose: Pose, trail: Point[], realBuilding: Building | null): void {
     this.surface.beginFrame();
-    this.cells.draw(this.surface, (index) => CELL_COLORS[map.stateOf(index)], FADE);
+    const colors: Record<CellState, Rgb> = {
+      unknown: COLORS.unknown,
+      free: COLORS.mapFree,
+      wall: COLORS.mapWall,
+      glass: COLORS.glass,
+    };
+    this.cells.draw(this.surface, (index) => colors[map.stateOf(index)], FADE);
     drawMetreGrid(this.surface);
     if (realBuilding) drawRealWalls(this.surface, realBuilding);
     this.moveCrumbs(estimator.breadcrumbs.map((crumb) => crumb.pose));
