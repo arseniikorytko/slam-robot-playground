@@ -142,7 +142,8 @@ Stage 3:
 
 Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
 - 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.20 m, 0 crashes.
-- Maze: explored 36-84% -> 100% (seeds 1, 7, 10, 11), slowest tick about 0.12 s.
+- Maze (seeds 1, 7, 10, 11): explored 36-84% -> 99.8-100%, error 0.02-0.20 m, slowest
+  tick about 0.12 s. Seeds 7 and 10 still draw some walls twice (88% accuracy).
 - Example building, seed 1: error 1.98 -> 0.02 m, explored 93% -> 100%, accuracy 79% -> 98%.
 
 Known weak spots: halls wider than the 4 m laser range (error around 1 m at 2% slip,
