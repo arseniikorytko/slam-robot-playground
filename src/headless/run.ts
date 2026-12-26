@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fromBuildingFile } from "../sim/building.ts";
+import { findWallsHiddenByGlass } from "../sim/hiddenWalls.ts";
 import { Mission } from "../sim/mission.ts";
 import { HELP, readOptions, type Options } from "./options.ts";
 import { describeResults, drawMapAsText } from "./report.ts";
@@ -7,6 +8,9 @@ import { describeResults, drawMapAsText } from "./report.ts";
 /** Runs one building and prints the results. Returns true if the robot finished without crashing. */
 function runBuilding(file: string, { seed, wheelSlip, selfCorrection, maxTime, showMap }: Options): boolean {
   const building = fromBuildingFile(JSON.parse(readFileSync(file, "utf8")));
+  if (findWallsHiddenByGlass(building, building.robotStart).length > 0) {
+    console.log(`Note: sealed glass hides walls in ${file}. The website would ask for a door first.`);
+  }
   const mission = new Mission(building, { seed, wheelSlip, selfCorrection });
 
   const startedAt = performance.now();

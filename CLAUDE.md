@@ -91,6 +91,10 @@ with it before starting the next one.
 - `src/robot/touchMemory.ts` remembers touches relative to breadcrumbs, so the marks move along when the
   map is corrected. The map keeps glass in its own layer, because passing beams would vote it away.
 - Undiscovered glass doesn't lower map accuracy; glass drawn in the right place counts as a true wall.
+- `src/sim/hiddenWalls.ts`: glass may not hide walls that the robot could otherwise map (it was locked in by glass
+  and still got "100% explored, Hard"). It compares visible walls with and without glass. Fair buildings
+  have 0-5 hidden cells, sealed ones 12 or more, so the limit is 10. The page refuses to start and marks
+  them red, headless mode only prints a note. Stage 5 must use the same check for the ranking.
 - `src/sim/difficulty.ts` gives 0-100 points: missed floor 30, map mistakes 30, slowed down 25, bumps 15.
   A crash or an unfinished run gives 100. `src/ui/resultCard.ts` shows it.
 - Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.

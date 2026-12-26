@@ -217,6 +217,20 @@ button:disabled {
   position: relative;
 }
 
+.warning {
+  margin: 10px 0 0;
+  padding: 8px 14px;
+  line-height: 1.5;
+  font-size: 13px;
+  text-align: center;
+  border: 1px solid #ff6b81;
+  border-radius: 10px;
+}
+
+.warning strong {
+  display: block;
+}
+
 .result {
   position: absolute;
   inset: 0;

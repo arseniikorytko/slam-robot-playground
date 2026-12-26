@@ -89,6 +89,9 @@ It only finds out by touching it, like you would in the dark:
 
 A touch at a glass wall is counted as a bump, not as a crash.
 
+Sealed glass can keep the robot so far away from some walls that its laser never reaches them.
+That would be unfair, so the page marks those walls red and asks for a door before the robot starts.
+
 ## Staying safe
 
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.

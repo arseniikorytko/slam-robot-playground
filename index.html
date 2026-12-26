@@ -36,6 +36,10 @@
           </div>
           <input id="file-picker" type="file" accept=".json" hidden />
         </div>
+        <p id="sealed-warning" class="warning" role="alert" hidden>
+          <strong>The robot can never see the red walls.</strong>
+          Sealed glass keeps it too far away. Erase a door of at least 60 cm in the glass, then press Start.
+        </p>
       </section>
 
       <section class="panel">
@@ -99,6 +103,7 @@
       Switch off <em>Self-correction</em> to see the map bend.
       <br />
       The laser goes straight through <em>glass</em>, so the robot only finds it by bumping into it.
+      Leave a door in it when there are walls behind it that the laser can't reach.
       <br />
       Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving,
       but it only notices changes that its laser can see. Press Reset for a fresh start.

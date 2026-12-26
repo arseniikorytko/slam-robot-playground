@@ -11,6 +11,7 @@ import { element } from "./dom.ts";
 import { MapView } from "./mapView.ts";
 import { MissionPlayer } from "./missionPlayer.ts";
 import { ResultCard } from "./resultCard.ts";
+import { SealedGlassWarning } from "./sealedGlassWarning.ts";
 import { StatsBar } from "./statsBar.ts";
 import { WorldView } from "./worldView.ts";
 
@@ -22,6 +23,7 @@ const worldView = new WorldView(worldSurface);
 const mapView = new MapView(new CanvasSurface(element("map-canvas"), player.mission.robot.map.shape));
 const statsBar = new StatsBar();
 const resultCard = new ResultCard();
+const sealedGlassWarning = new SealedGlassWarning();
 
 // --- Drawing the building ---
 
@@ -35,13 +37,27 @@ const editor = new BuildingEditor({
     const { truePose, time } = player.mission.simulator;
     return { center: truePose, radius: ROBOT_RADIUS + (time > 0 ? BRAKING_ROOM : 0) };
   },
-  onRobotPlaced: () => player.restart(building),
+  onRobotPlaced: () => restart(),
   onWallsChanged: () => player.onBuildingEdited(),
+  onStrokeEnd: () => {
+    // Drawing a building takes many strokes, so only complain while the robot drives or until it's fixed.
+    const isWarning = sealedGlassWarning.hiddenWalls.size > 0;
+    if ((player.isPlaying || isWarning) && !isBuildingFair()) player.isPlaying = false;
+  },
 });
+
+function isBuildingFair(): boolean {
+  return sealedGlassWarning.check(building, player.mission.simulator.truePose);
+}
+
+function restart(): void {
+  sealedGlassWarning.clear();
+  player.restart(building);
+}
 
 function useBuilding(next: Building): void {
   building = next;
-  player.restart(building);
+  restart();
 }
 
 const toolButtons = document.querySelectorAll<HTMLButtonElement>("[data-tool]");
@@ -75,8 +91,10 @@ const SPEEDS = [0.5, 1, 2, 4, 8, 16];
 const startButton = element<HTMLButtonElement>("start");
 const speedSlider = element<HTMLInputElement>("speed");
 
-startButton.addEventListener("click", () => (player.isPlaying = !player.isPlaying));
-element("reset").addEventListener("click", () => player.restart(building));
+startButton.addEventListener("click", () => {
+  player.isPlaying = !player.isPlaying && isBuildingFair();
+});
+element("reset").addEventListener("click", restart);
 
 function applySpeed(): void {
   player.speed = SPEEDS[speedSlider.valueAsNumber];
@@ -113,7 +131,7 @@ slipNumber.valueAsNumber = slipPercent;
 const correctionCheckbox = element<HTMLInputElement>("correction");
 correctionCheckbox.addEventListener("change", () => {
   player.selfCorrection = correctionCheckbox.checked;
-  player.restart(building);
+  restart();
 });
 
 const compareCheckbox = element<HTMLInputElement>("compare");
@@ -135,7 +153,7 @@ function drawFrame(now: number): void {
 
   const { mission, smoothPoses, trail, isPlaying } = player;
   const beams = scanWithLaser(building, smoothPoses.real, displayRandom, DISPLAY_LASER);
-  worldView.draw(mission.simulator, smoothPoses.real, smoothPoses.believed, beams);
+  worldView.draw(mission.simulator, smoothPoses.real, smoothPoses.believed, beams, sealedGlassWarning.hiddenWalls);
   mapView.draw(mission.robot, smoothPoses.believed, trail, compareCheckbox.checked ? building : null);
   statsBar.update(mission, isPlaying);
   resultCard.update(mission);

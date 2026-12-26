@@ -6,6 +6,7 @@ export const COLORS = {
   floor: [18, 25, 39] as Rgb,
   wall: [214, 223, 240] as Rgb,
   glass: [84, 160, 210] as Rgb,
+  hiddenWall: [255, 107, 129] as Rgb,
 
   unknown: [11, 15, 23] as Rgb,
   mapFree: [29, 52, 79] as Rgb,

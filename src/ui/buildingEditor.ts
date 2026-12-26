@@ -21,6 +21,8 @@ interface EditorOptions {
   getProtectedZone: () => { center: Point; radius: number };
   onRobotPlaced: () => void;
   onWallsChanged: () => void;
+  /** The mouse button was released after drawing or erasing. */
+  onStrokeEnd: () => void;
 }
 
 /** Turns mouse movements on the left panel into walls and glass. */
@@ -41,7 +43,10 @@ export class BuildingEditor {
     canvas.addEventListener("pointermove", (event) => {
       if (this.lastPoint) this.applyTool(this.readPoint(event));
     });
-    const endStroke = () => (this.strokeStart = this.lastPoint = null);
+    const endStroke = () => {
+      this.strokeStart = this.lastPoint = null;
+      if (this.tool !== "place-robot") options.onStrokeEnd();
+    };
     canvas.addEventListener("pointerup", endStroke);
     canvas.addEventListener("pointercancel", endStroke);
   }

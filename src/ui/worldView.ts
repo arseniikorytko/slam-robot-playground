@@ -20,9 +20,9 @@ export class WorldView {
     this.cells = new CellLayer(surface.shape, COLORS.floor);
   }
 
-  draw({ building, crashes }: Simulator, robotPose: Pose, believedPose: Pose, scan: LaserScan): void {
+  draw({ building, crashes }: Simulator, robotPose: Pose, believedPose: Pose, scan: LaserScan, hiddenWalls: ReadonlySet<number>): void {
     this.surface.beginFrame();
-    this.cells.draw(this.surface, (index) => CELL_COLORS[building.walls[index]]);
+    this.cells.draw(this.surface, (index) => (hiddenWalls.has(index) ? COLORS.hiddenWall : CELL_COLORS[building.walls[index]]));
     drawMetreGrid(this.surface);
     drawLaserBeams(this.surface, robotPose, scan);
     drawCrashes(this.surface, crashes);
