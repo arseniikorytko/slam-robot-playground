@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Mission } from "../src/sim/mission.ts";
 import { scoreMap } from "../src/sim/scoring.ts";
 import type { Building } from "../src/sim/building.ts";
-import { addWall, emptyBuilding } from "./helpers.ts";
-
-function explore(building: Building, seed?: number): Mission {
-  const mission = new Mission(building, seed);
-  while (!mission.isFinished && mission.simulator.time < 1200) mission.tick();
-  return mission;
-}
+import { addWall, emptyBuilding, explore } from "./helpers.ts";
 
 /** A small house with two rooms, joined by a door. */
 function twoRooms(): Building {
@@ -44,5 +37,24 @@ describe("mission", () => {
     const second = explore(twoRooms(), 5).simulator;
     expect(second.truePose).toEqual(first.truePose);
     expect(second.time).toBe(first.time);
+  });
+
+  it("continues after being boxed in and set free again", () => {
+    const building = twoRooms();
+    building.robotStart = { x: 6, y: 6, heading: 0 };
+    const before = building.walls.slice();
+    addWall(building, 52, 52, 16, 2);
+    addWall(building, 52, 66, 16, 2);
+    addWall(building, 52, 52, 2, 16);
+    addWall(building, 66, 52, 2, 16);
+
+    const mission = explore(building);
+    expect(mission.isFinished).toBe(true);
+
+    building.walls.set(before); // erase the box
+    mission.robot.lookAgain();
+    while (!mission.isFinished && mission.simulator.time < 1200) mission.tick();
+    expect(scoreMap(building, mission.robot.map, mission.simulator.truePose).explored).toBeGreaterThan(0.99);
+    expect(mission.simulator.crashes).toEqual([]);
   });
 });

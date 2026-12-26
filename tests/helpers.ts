@@ -1,5 +1,6 @@
 import { cellIndex } from "../src/shared/grid.ts";
 import { createEmptyBuilding, type Building } from "../src/sim/building.ts";
+import { Mission } from "../src/sim/mission.ts";
 
 /** Fills a rectangle of cells with wall. */
 export function addWall(building: Building, column: number, row: number, columns: number, rows: number): void {
@@ -13,4 +14,11 @@ export function addWall(building: Building, column: number, row: number, columns
 /** An empty plot with the robot in the middle, at (8, 6). */
 export function emptyBuilding(): Building {
   return createEmptyBuilding();
+}
+
+/** Runs the robot until it finishes, or gives up after 20 simulated minutes. */
+export function explore(building: Building, seed?: number): Mission {
+  const mission = new Mission(building, seed);
+  while (!mission.isFinished && mission.simulator.time < 1200) mission.tick();
+  return mission;
 }

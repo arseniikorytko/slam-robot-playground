@@ -1,5 +1,6 @@
 import exampleFile from "../../buildings/example.json";
 import { createRandom } from "../shared/random.ts";
+import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
 import { LASER, scanWithLaser } from "../sim/laser.ts";
 import { BuildingEditor, type Tool } from "./buildingEditor.ts";
@@ -21,11 +22,18 @@ const statsBar = new StatsBar();
 
 // --- Drawing the building ---
 
+/** Even a perfect robot can't stop instantly, so no walls right in front of a moving one. In metres. */
+const BRAKING_ROOM = 0.25;
+
 const editor = new BuildingEditor({
   surface: worldSurface,
   getBuilding: () => building,
-  getRobotPosition: () => player.mission.simulator.truePose,
+  getProtectedZone: () => {
+    const { truePose, time } = player.mission.simulator;
+    return { center: truePose, radius: ROBOT_RADIUS + (time > 0 ? BRAKING_ROOM : 0) };
+  },
   onRobotPlaced: () => player.restart(building),
+  onWallsChanged: () => player.onBuildingEdited(),
 });
 
 function useBuilding(next: Building): void {

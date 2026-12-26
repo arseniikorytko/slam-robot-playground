@@ -39,6 +39,13 @@ export class MissionPlayer {
     this.backlog = 0;
   }
 
+  /** If the robot had already finished, let it check what changed. */
+  onBuildingEdited(): void {
+    if (!this.mission.isFinished) return;
+    this.mission.robot.lookAgain();
+    this.isPlaying = true;
+  }
+
   /** Plays the time that passed since the last frame. */
   advance(elapsedSeconds: number): void {
     if (!this.isPlaying) return;

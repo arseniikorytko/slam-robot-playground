@@ -12,9 +12,10 @@ const BRUSH_WIDTH = { draw: 2, erase: 5 };
 interface EditorOptions {
   surface: CanvasSurface;
   getBuilding: () => Building;
-  /** Where the robot is right now, so nobody can draw a wall on top of it. */
-  getRobotPosition: () => Point;
+  /** A circle around the robot where no walls can be drawn. */
+  getProtectedZone: () => { center: Point; radius: number };
   onRobotPlaced: () => void;
+  onWallsChanged: () => void;
 }
 
 /** Turns mouse movements on the left panel into walls. */
@@ -70,11 +71,12 @@ export class BuildingEditor {
       const progress = steps === 0 ? 0 : step / steps;
       this.stampBrush(from.x + (to.x - from.x) * progress, from.y + (to.y - from.y) * progress, tool);
     }
+    this.options.onWallsChanged();
   }
 
   private stampBrush(x: number, y: number, tool: "draw" | "erase"): void {
     const { shape, walls } = this.options.getBuilding();
-    const robot = this.options.getRobotPosition();
+    const { center, radius } = this.options.getProtectedZone();
     const width = BRUSH_WIDTH[tool];
     const left = Math.round(x / shape.cellSize - width / 2);
     const top = Math.round(y / shape.cellSize - width / 2);
@@ -82,8 +84,8 @@ export class BuildingEditor {
     for (let row = top; row < top + width; row++) {
       for (let column = left; column < left + width; column++) {
         if (!isInside(shape, column, row) || isFence(shape, column, row)) continue;
-        const isUnderRobot = distanceToCell(shape, column, row, robot.x, robot.y) < ROBOT_RADIUS;
-        if (tool === "draw" && isUnderRobot) continue;
+        const isProtected = distanceToCell(shape, column, row, center.x, center.y) < radius;
+        if (tool === "draw" && isProtected) continue;
         walls[cellIndex(shape, column, row)] = tool === "draw" ? 1 : 0;
       }
     }

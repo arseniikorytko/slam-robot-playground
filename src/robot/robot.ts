@@ -71,6 +71,13 @@ export class Robot {
     return this.applyReflex(command, readings);
   }
 
+  /** Call this when the building changed after the robot had finished. */
+  lookAgain(): void {
+    this.status = "looking around";
+    this.lastPathTick = this.ticks;
+    this.ignoredFrontiers.clear();
+  }
+
   private applyReflex(command: DriveCommand, { scan, wheels }: SensorReadings): DriveCommand {
     const wasActive = this.reflex.isActive;
     const safeCommand = this.reflex.check(command, scan, wheels.distance / TICK_SECONDS);
