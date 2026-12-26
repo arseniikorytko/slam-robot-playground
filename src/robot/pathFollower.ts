@@ -20,7 +20,7 @@ export function followPath(path: Path, pose: Pose, space: DriveSpace): DriveComm
   if (Math.abs(angleToTarget) > TURN_ON_THE_SPOT_ANGLE) return { speed: 0, turnRate };
 
   const goal = cellCenter(space.shape, path[path.length - 1]);
-  const speedForGoal = 0.1 + 2 * distanceBetween(pose, goal); // arrive gently
+  const speedForGoal = 0.02 + 2 * distanceBetween(pose, goal); // arrive gently
   const speedForTurn = MAX_SPEED * (1 - Math.abs(angleToTarget) / TURN_ON_THE_SPOT_ANGLE);
   return { speed: Math.min(speedForTurn, speedForGoal), turnRate };
 }

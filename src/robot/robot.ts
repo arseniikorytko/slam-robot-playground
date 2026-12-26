@@ -1,8 +1,8 @@
 import { distanceBetween, type Pose } from "../shared/geometry.ts";
-import { cellAt, cellIndex, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCenter, cellIndex, type GridShape } from "../shared/grid.ts";
 import { TICK_SECONDS, type DriveCommand, type SensorReadings } from "../shared/robotInterface.ts";
 import { DriveSpace } from "./driveSpace.ts";
-import { mustEmergencyStop } from "./emergencyStop.ts";
+import { EmergencyStop } from "./emergencyStop.ts";
 import { Frontiers } from "./frontiers.ts";
 import { OccupancyMap } from "./occupancyMap.ts";
 import { followPath } from "./pathFollower.ts";
@@ -19,6 +19,10 @@ const TICKS_BETWEEN_PLANS = 5;
 /** How long to stare at a frontier, or be stuck on the way to it, before giving up on it. */
 const PATIENCE_AT_GOAL = 0.5;
 const PATIENCE_WHEN_STUCK = 4;
+/** One failed plan can be bad luck. Only finish after finding nothing for this long. */
+const PATIENCE_BEFORE_FINISHING = 2;
+/** When the reflex blocks the way for this long, move to the middle of the free space and retry. */
+const PATIENCE_WHEN_BLOCKED = 0.5;
 
 /**
  * The robot's brain. Twenty times per second it senses, thinks and acts.
@@ -36,7 +40,11 @@ export class Robot {
   private readonly ignoredFrontiers = new Set<number>();
   private space: DriveSpace;
   private ticks = 0;
-  private isStopping = false;
+  private readonly reflex = new EmergencyStop();
+  private blockedTicks = 0;
+  /** While set, the robot makes a small move out of a tight spot. */
+  private escapePath: Path | null = null;
+  private lastPathTick = 0;
   /** Where and when the robot last made real progress. Used to notice being stuck. */
   private lastProgress: { pose: Pose; tick: number };
 
@@ -58,24 +66,43 @@ export class Robot {
     if (this.ticks % TICKS_BETWEEN_PLANS === 0) this.plan();
     if (!this.path) return STAND_STILL;
 
-    const command = followPath(this.path, this.pose, this.space);
-    const currentSpeed = Math.abs(readings.wheels.distance) / TICK_SECONDS;
-    return this.applyReflex(command, readings, currentSpeed);
+    if (this.escapePath && this.hasArrived(this.escapePath)) this.escapePath = null;
+    const command = followPath(this.escapePath ?? this.path, this.pose, this.space);
+    return this.applyReflex(command, readings);
   }
 
-  private applyReflex(command: DriveCommand, { scan }: SensorReadings, currentSpeed: number): DriveCommand {
-    const mustStop = mustEmergencyStop(command, scan, currentSpeed);
-    if (mustStop && !this.isStopping) this.emergencyStops++;
-    this.isStopping = mustStop;
-    return mustStop ? { speed: 0, turnRate: command.turnRate } : command;
+  private applyReflex(command: DriveCommand, { scan, wheels }: SensorReadings): DriveCommand {
+    const wasActive = this.reflex.isActive;
+    const safeCommand = this.reflex.check(command, scan, wheels.distance / TICK_SECONDS);
+    if (this.reflex.isActive && !wasActive) this.emergencyStops++;
+
+    this.blockedTicks = this.reflex.isActive ? this.blockedTicks + 1 : 0;
+    if (this.blockedTicks * TICK_SECONDS > PATIENCE_WHEN_BLOCKED) {
+      this.escapePath = this.escapePath ? null : this.planEscape();
+      this.blockedTicks = 0;
+    }
+    return safeCommand;
+  }
+
+  /** The middle of this cell if the robot fits there, otherwise the first step away from the wall. */
+  private planEscape(): Path | null {
+    const here = this.currentCell();
+    return this.space.isDrivable(here) ? [here] : (this.path?.slice(0, 2) ?? null);
+  }
+
+  private hasArrived(path: Path): boolean {
+    return distanceBetween(this.pose, cellCenter(this.map.shape, path[path.length - 1])) < 0.01;
+  }
+
+  private currentCell(): number {
+    const { column, row } = cellAt(this.map.shape, this.pose);
+    return cellIndex(this.map.shape, column, row);
   }
 
   /** Decides where to go and how to get there. */
   private plan(): void {
     this.space = new DriveSpace(this.map);
-    const { column, row } = cellAt(this.map.shape, this.pose);
-    const here = cellIndex(this.map.shape, column, row);
-
+    const here = this.currentCell();
     let frontiers = new Frontiers(this.map, this.ignoredFrontiers);
     const goal = this.path?.at(-1);
     if (goal !== undefined && this.hasLostPatience(here, goal)) {
@@ -89,7 +116,13 @@ export class Robot {
     this.path =
       (isGoalStillUseful ? findPath(this.space, here, goal) : null) ??
       findNearest(this.space, here, (index) => frontiers.isGoodViewpoint(index));
-    this.status = this.path ? "exploring" : "finished";
+
+    if (this.path) {
+      this.status = "exploring";
+      this.lastPathTick = this.ticks;
+    } else if ((this.ticks - this.lastPathTick) * TICK_SECONDS > PATIENCE_BEFORE_FINISHING) {
+      this.status = "finished";
+    }
   }
 
   private hasLostPatience(here: number, goal: number): boolean {

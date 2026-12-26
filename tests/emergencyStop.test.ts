@@ -1,20 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { freeDistanceAhead, mustEmergencyStop } from "../src/robot/emergencyStop.ts";
+import { canBrakeAfter, EmergencyStop } from "../src/robot/emergencyStop.ts";
 import { createRandom } from "../src/shared/random.ts";
+import { TICK_SECONDS, type DriveCommand } from "../src/shared/robotInterface.ts";
+import type { Building } from "../src/sim/building.ts";
 import { scanWithLaser } from "../src/sim/laser.ts";
 import { Simulator } from "../src/sim/simulator.ts";
 import { addWall, emptyBuilding } from "./helpers.ts";
 
 const FULL_SPEED = { speed: 0.8, turnRate: 0 };
-const scanOf = (building: ReturnType<typeof emptyBuilding>) =>
-  scanWithLaser(building, building.robotStart, createRandom(1));
+const scanOf = (building: Building) => scanWithLaser(building, building.robotStart, createRandom(1));
+
+/** Drives with the reflex but without any map, and returns the simulator afterwards. */
+function drive(building: Building, seed: number, commandAt: (tick: number) => DriveCommand): Simulator {
+  const simulator = new Simulator(building, createRandom(seed));
+  const reflex = new EmergencyStop();
+  for (let tick = 0; tick < 200; tick++) {
+    const { scan, wheels } = simulator.readSensors();
+    simulator.move(reflex.check(commandAt(tick), scan, wheels.distance / TICK_SECONDS));
+  }
+  return simulator;
+}
 
 describe("emergency stop", () => {
   it("stops for a wall straight ahead", () => {
     const building = emptyBuilding();
     addWall(building, 83, 50, 2, 20); // 30 cm from the robot's centre, 10 cm from its body
-    expect(freeDistanceAhead(scanOf(building))).toBeCloseTo(0.1, 1);
-    expect(mustEmergencyStop(FULL_SPEED, scanOf(building), 0.8)).toBe(true);
+    expect(canBrakeAfter(FULL_SPEED, scanOf(building), 0.8)).toBe(false);
   });
 
   it("ignores walls far ahead, beside and behind", () => {
@@ -22,28 +33,47 @@ describe("emergency stop", () => {
     addWall(building, 110, 50, 2, 20); // 3 m ahead
     addWall(building, 70, 56, 20, 1); // beside, 10 cm from the body
     addWall(building, 76, 50, 1, 20); // behind
-    expect(mustEmergencyStop(FULL_SPEED, scanOf(building), 0.8)).toBe(false);
+    expect(canBrakeAfter(FULL_SPEED, scanOf(building), 0.8)).toBe(true);
   });
 
   it("never blocks turning on the spot", () => {
     const building = emptyBuilding();
     addWall(building, 83, 50, 2, 20);
-    expect(mustEmergencyStop({ speed: 0, turnRate: 1 }, scanOf(building), 0)).toBe(false);
+    expect(canBrakeAfter({ speed: 0, turnRate: 1 }, scanOf(building), 0)).toBe(true);
+  });
+
+  it("notices a wall beside the robot when it turns while still rolling", () => {
+    const building = emptyBuilding();
+    addWall(building, 81, 62, 2, 1); // front right, 4 cm outside the straight path
+    building.robotStart.y = 5.96;
+    expect(canBrakeAfter({ speed: 0, turnRate: 0 }, scanOf(building), 0.8)).toBe(true);
+    expect(canBrakeAfter({ speed: 0, turnRate: 2.5 }, scanOf(building), 0.8)).toBe(false);
   });
 
   it("prevents a crash at full speed, whatever the noise and without any map", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const building = emptyBuilding();
       addWall(building, 100, 40, 2, 40);
-      const simulator = new Simulator(building, createRandom(seed));
-      let speed = 0;
-      for (let tick = 0; tick < 200; tick++) {
-        const { scan, wheels } = simulator.readSensors();
-        speed = wheels.distance / 0.05;
-        simulator.move(mustEmergencyStop(FULL_SPEED, scan, speed) ? { speed: 0, turnRate: 0 } : FULL_SPEED);
-      }
-      expect(simulator.crashes).toEqual([]);
-      expect(simulator.truePose.x).toBeGreaterThan(9.5); // it did drive up to the wall
+      const { crashes, truePose } = drive(building, seed, () => FULL_SPEED);
+      expect(crashes).toEqual([]);
+      expect(truePose.x).toBeGreaterThan(9.5); // it did drive up to the wall
+    }
+  });
+
+  it("prevents crashes for a robot that drives wildly between pillars", () => {
+    const building = emptyBuilding();
+    for (let row = 5; row < 115; row += 8) {
+      for (let column = 5; column < 155; column += 8) addWall(building, column, row, 1, 1);
+    }
+    building.robotStart = { x: 8.15, y: 6.55, heading: 0 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const random = createRandom(seed);
+      let command = FULL_SPEED;
+      const { crashes } = drive(building, seed, (tick) => {
+        if (tick % 7 === 0) command = { speed: random() * 0.8, turnRate: random() * 5 - 2.5 };
+        return command;
+      });
+      expect(crashes).toEqual([]);
     }
   });
 });

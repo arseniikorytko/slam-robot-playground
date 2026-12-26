@@ -1,36 +1,57 @@
+import { applyMotion, type Point, type Pose } from "../shared/geometry.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import { MAX_ACCELERATION, TICK_SECONDS, type DriveCommand } from "../shared/robotInterface.ts";
 
-/** Always keep at least this much space in front, in metres. */
-const SAFE_GAP = 0.03;
-/** Treat the body as slightly wider than it is, because the laser isn't perfect. */
-const SIDE_MARGIN = 0.01;
+/** Treat the body as slightly larger than it is, because the laser isn't perfect. */
+const SAFE_DISTANCE = ROBOT_RADIUS + 0.01;
+const MAX_SPEED_CHANGE = MAX_ACCELERATION * TICK_SECONDS;
 
 /**
  * The robot's reflex, like pulling your hand from a hot stove. It looks only at
  * the live laser, never at the map, so it works even when the map is wrong.
+ *
+ * A command is allowed only if the robot could still brake afterwards without
+ * touching anything. If not, it brakes along the last curve that was safe.
  */
-export function mustEmergencyStop(command: DriveCommand, scan: LaserScan, currentSpeed: number): boolean {
-  if (command.speed <= 0) return false;
-  // Before the brakes can act, the robot may speed up for one more tick.
-  const topSpeed = currentSpeed + MAX_ACCELERATION * TICK_SECONDS;
-  const reactionDistance = topSpeed * TICK_SECONDS;
-  const brakingDistance = topSpeed ** 2 / (2 * MAX_ACCELERATION);
-  return freeDistanceAhead(scan) < reactionDistance + brakingDistance + SAFE_GAP;
+export class EmergencyStop {
+  isActive = false;
+  private lastSafeTurnRate = 0;
+
+  check(command: DriveCommand, scan: LaserScan, currentSpeed: number): DriveCommand {
+    this.isActive = !canBrakeAfter(command, scan, currentSpeed);
+    if (!this.isActive) {
+      this.lastSafeTurnRate = command.turnRate;
+      return command;
+    }
+    // Once it stands still, turning is always safe, because the robot is round.
+    const isRolling = currentSpeed > 0.001;
+    return { speed: 0, turnRate: isRolling ? this.lastSafeTurnRate : command.turnRate };
+  }
 }
 
-/** How far the robot can roll straight ahead before its round body touches something. */
-export function freeDistanceAhead(scan: LaserScan): number {
-  const radius = ROBOT_RADIUS + SIDE_MARGIN;
-  let shortest = scan.maxRange;
-  for (const beam of scan.beams) {
-    if (!beam.hit) continue;
-    const ahead = Math.cos(beam.angle) * beam.distance;
-    const sideways = Math.sin(beam.angle) * beam.distance;
-    if (ahead <= 0 || Math.abs(sideways) >= radius) continue; // it will pass by
-    const frontOfBody = Math.sqrt(radius ** 2 - sideways ** 2);
-    shortest = Math.min(shortest, ahead - frontOfBody);
+/** Imagines following the command for one tick and then braking. Does the body stay clear? */
+export function canBrakeAfter(command: DriveCommand, scan: LaserScan, currentSpeed: number): boolean {
+  const obstacles = scan.beams
+    .filter((beam) => beam.hit)
+    .map(({ angle, distance }) => ({ x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, distance }));
+
+  let pose: Pose = { x: 0, y: 0, heading: 0 };
+  let speed = changeSpeed(currentSpeed, command.speed);
+  while (speed > 0) {
+    pose = applyMotion(pose, { distance: speed * TICK_SECONDS, turn: command.turnRate * TICK_SECONDS });
+    if (obstacles.some((obstacle) => isTooClose(pose, obstacle))) return false;
+    speed = changeSpeed(speed, 0);
   }
-  return shortest;
+  return true;
+}
+
+/** Moving away from a wall is always fine, even when the robot is already very close to it. */
+function isTooClose(robot: Point, obstacle: Point & { distance: number }): boolean {
+  const distance = Math.hypot(obstacle.x - robot.x, obstacle.y - robot.y);
+  return distance < SAFE_DISTANCE && distance < obstacle.distance;
+}
+
+function changeSpeed(from: number, to: number): number {
+  return from + Math.max(-MAX_SPEED_CHANGE, Math.min(MAX_SPEED_CHANGE, to - from));
 }

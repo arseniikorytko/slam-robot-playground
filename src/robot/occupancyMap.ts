@@ -14,7 +14,7 @@ const SCORE_LIMIT = 4;
 const DECIDED = 0.6;
 
 /** If the beam crosses two cell edges this close together, we can't tell which cell it hit. */
-const MIN_EDGE_SPACING = 0.05;
+const MIN_EDGE_SPACING = 0.04;
 
 /** The robot's own drawing of the building, made only from laser readings. */
 export class OccupancyMap {
