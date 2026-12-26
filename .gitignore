@@ -1,0 +1,15 @@
+# Installed packages and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Personal settings and system junk
+.claude/settings.local.json
+.DS_Store
+*.log

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Draw a building, then watch a robot explore it blind and draw its own map." />
+    <title>Can you break this robot?</title>
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Can you break this robot?</h1>
+      <p>Draw a building. The robot explores it blind and draws its own map.</p>
+    </header>
+
+    <main class="panels">
+      <section class="panel">
+        <div class="panel-title">
+          <h2>Real world</h2>
+          <span>only you can see this</span>
+        </div>
+        <canvas id="world-canvas"></canvas>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          <h2>Robot's map</h2>
+          <span>everything the robot knows</span>
+        </div>
+        <canvas id="map-canvas"></canvas>
+      </section>
+    </main>
+
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,72 @@
+# Can you break this robot?
+
+A website where people draw a building, then watch a robot explore it blind and
+draw its own map (SLAM). The hook: people try to draw buildings that confuse it.
+It will become a public GitHub repo, so code must be clean and easy to read.
+
+## The full plan
+- **Stage 1 (now):** draw a building; the robot explores and maps it.
+- **Stage 2:** the wheels slip, so the position guess drifts and the map bends.
+- **Stage 3:** the robot fixes itself. It saves "breadcrumbs" (position guess +
+  laser scan), recognizes places it has been, and corrects its whole path and map
+  (loop closure, pose graph optimization).
+- **Stage 4:** accuracy score, time, and tricks such as glass walls the laser can't see.
+- **Stage 5:** a small backend (Hono + SQLite) for saved maps, share links,
+  replays and a ranking of the hardest maps.
+
+Build only the current stage. When Stage 1 is done, STOP and let the user play
+with it before starting Stage 2.
+
+## Stage 1 requirements
+1. Left panel "Real world": draw/erase walls with the mouse, place the robot, one example building.
+2. Right panel "Robot's map": starts unknown, fills in. Different colors for unknown, free, wall.
+3. Start, Pause, Reset, and a speed slider.
+4. Simulated 360-degree laser with limited range and visible beams.
+5. Explores by itself: nearest reachable edge between free and unknown; finishes when none are left.
+6. Doesn't crash: A* paths, walls thickened by the robot's own size, and an
+   emergency stop based on live laser readings, not the map.
+7. Headless mode: one Terminal command runs the same robot code without the
+   browser, at full speed, on a saved building. Prints crashes, simulated time,
+   % of reachable space explored and map accuracy.
+
+## Technical rules
+- TypeScript, Vite, HTML Canvas; Node.js for headless. Web Worker only if animation gets slow.
+- Write the robot logic ourselves, no robotics library.
+- **The robot must never read the real walls**, only laser readings and its own
+  position estimate. Only the simulator and the scoring may know the real walls.
+- Keep simulator, robot brain and drawing code in separate files.
+- The position estimate is exact in Stage 1 but must be easy to replace.
+- Fixed random seed wherever there is randomness, so every run can be repeated.
+- Test the laser, map updates, path planning and emergency stop.
+- Polished look: dark theme, smooth animation, good enough for a README GIF.
+
+## Agent rules
+- Build everything in the main session, one step at a time. Never several agents editing code.
+- Other subagents only for research or reviewing a finished stage. Tell the user which and why.
+- `robot-tester` (project subagent, read-only) runs the test buildings and reports
+  what failed, where, how to repeat it and the likely cause.
+- After each big change to the robot: run robot-tester, fix, run it again, and
+  show the user the scores before and after.
+
+## Git rules
+- Commit after each working step with a clear message.
+- Use the git email already on the Mac; never change it. The name is set for this repo only.
+- Never commit passwords, keys or junk files.
+- Do NOT create a GitHub repo, push or publish anything until the user asks.
+
+## Working with the user
+- They are a beginner: plain English, simple explanations with an everyday comparison.
+- Small steps. After each: run it, check it, then say what was built, which file, what to try.
+- Show a short plan and wait for an OK before each new stage.
+- Keep this file up to date so a new session can continue.
+
+## Progress
+- [x] 1. Project setup
+- [ ] 2. Real world: draw, erase, place robot, example building
+- [ ] 3. Laser + tests
+- [ ] 4. Robot's map + tests
+- [ ] 5. A* path planning + tests
+- [ ] 6. Self-driving, emergency stop, controls + tests
+- [ ] 7. Headless mode
+- [ ] 8. robot-tester subagent, fixes
+- [ ] 9. Polish and README
