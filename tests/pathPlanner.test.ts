@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DriveSpace } from "../src/robot/driveSpace.ts";
 import { OccupancyMap } from "../src/robot/occupancyMap.ts";
-import { findNearest, findPath } from "../src/robot/pathPlanner.ts";
+import { findCheapest, findPath } from "../src/robot/pathPlanner.ts";
 import { PriorityQueue } from "../src/robot/priorityQueue.ts";
 import { cellCenter, cellFromIndex, cellIndex } from "../src/shared/grid.ts";
 import { ROBOT_RADIUS } from "../src/shared/robotBody.ts";
@@ -70,8 +70,18 @@ describe("path planner", () => {
     const space = new DriveSpace(fullyKnownMap(building));
     const behindWall = cell(90, 20);
     const sameSide = cell(40, 20);
-    const path = findNearest(space, cell(74, 20), (index) => index === behindWall || index === sameSide)!;
+    const path = findCheapest(space, cell(74, 20), (index) => (index === behindWall || index === sameSide ? 0 : null))!;
     expect(path.at(-1)).toBe(sameSide);
+  });
+
+  it("skips a slightly closer goal when choosing it costs extra", () => {
+    const space = new DriveSpace(fullyKnownMap(emptyBuilding()));
+    const behind = cell(50, 60);
+    const ahead = cell(75, 60);
+    const choose = (extraBehind: number) =>
+      findCheapest(space, cell(60, 60), (index) => (index === behind ? extraBehind : index === ahead ? 0 : null))!.at(-1);
+    expect(choose(0)).toBe(behind);
+    expect(choose(20)).toBe(ahead);
   });
 });
 

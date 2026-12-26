@@ -1,12 +1,12 @@
-import { distanceBetween, type Pose } from "../shared/geometry.ts";
-import { addBorder, cellAt, cellIndex, type GridShape } from "../shared/grid.ts";
+import { distanceBetween, normalizeAngle, type Pose } from "../shared/geometry.ts";
+import { addBorder, cellAt, cellCenter, cellIndex, type GridShape } from "../shared/grid.ts";
 import { TICK_SECONDS, type DriveCommand, type SensorReadings } from "../shared/robotInterface.ts";
 import { DriveSpace } from "./driveSpace.ts";
 import { EmergencyStop } from "./emergencyStop.ts";
 import { Frontiers } from "./frontiers.ts";
 import { OccupancyMap } from "./occupancyMap.ts";
 import { followPath } from "./pathFollower.ts";
-import { findNearest, findPath, type Path } from "./pathPlanner.ts";
+import { findCheapest, findPath, type Path } from "./pathPlanner.ts";
 import type { PositionEstimator } from "./positionEstimator.ts";
 import { SelfCorrectingEstimator } from "./selfCorrectingEstimator.ts";
 
@@ -34,6 +34,8 @@ const VOTES_PER_BREADCRUMB = 5;
 const BREADCRUMBS_PER_TICK = 40;
 /** Corrections below this many metres are less than one cell, so most of the old map still fits. */
 const SMALL_CORRECTION = 0.08;
+/** Turning all the way around to a goal is as unattractive as driving this many extra cells. */
+const TURN_AROUND_COST = 20;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
@@ -189,7 +191,9 @@ export class Robot {
     if (!this.path) {
       this.countFruitlessGoals();
       const isBored = this.fruitlessGoals >= MAX_FRUITLESS_GOALS;
-      this.path = isBored ? null : findNearest(this.space, here, (index) => frontiers.isGoodViewpoint(index));
+      this.path = isBored ? null : findCheapest(this.space, here, (index) =>
+        frontiers.isGoodViewpoint(index) ? this.costOfTurningTo(index) : null,
+      );
     }
 
     if (this.path) {
@@ -198,6 +202,13 @@ export class Robot {
     } else if ((this.ticks - this.lastPathTick) * TICK_SECONDS > PATIENCE_BEFORE_FINISHING) {
       this.status = "finished";
     }
+  }
+
+  /** Without this cost, the robot keeps turning back for tiny corners that are just a bit closer. */
+  private costOfTurningTo(index: number): number {
+    const { x, y } = cellCenter(this.map.shape, index);
+    const turn = normalizeAngle(Math.atan2(y - this.pose.y, x - this.pose.x) - this.pose.heading);
+    return (TURN_AROUND_COST * Math.abs(turn)) / Math.PI;
   }
 
   /** Called whenever the robot needs a new goal: did the last one teach it anything? */

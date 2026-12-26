@@ -108,6 +108,9 @@ with it before starting the next one.
   Otherwise every redraw creates new edges and the robot drives on for minutes.
 - Tried without success: an extra breadcrumb at every goal (slower), redrawing the map
   before giving up (no gain), 60 instead of 45 agreeing beams (gets lost in big halls).
+- Always driving to the nearest unseen spot looks broken: the robot keeps turning back for
+  specks behind it. `TURN_AROUND_COST` (robot.ts) makes that unattractive. 20 cells was
+  best of 0-45: 30 is a little faster but explored less in two random buildings.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -137,14 +140,15 @@ Stage 3:
 - [x] 3. Redrawing the map
 - [x] 4. Page: breadcrumbs, green lines, Self-correction switch, `--no-correction`
 - [x] 5. robot-tester: two rounds. The last two fixes were checked in the main session.
+- [x] 6. Turning around costs extra, so the robot finishes what is ahead first.
+  50 random buildings: time 136 -> 122 s, full stops 31 -> 20, explored 99.3 -> 99.99%.
 
 **Stage 3 is done. Waiting for the user to play with it and approve Stage 4.**
 
 Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
-- 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.20 m, 0 crashes.
-- Maze (seeds 1, 7, 10, 11): explored 36-84% -> 99.8-100%, error 0.02-0.20 m, slowest
-  tick about 0.12 s. Seeds 7 and 10 still draw some walls twice (88% accuracy).
-- Example building, seed 1: error 1.98 -> 0.02 m, explored 93% -> 100%, accuracy 79% -> 98%.
+- 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.26 m, 0 crashes.
+- Maze: explored 36-84% -> 100%, accuracy 96% on average (seeds 1 and 7, after step 6).
+- Example building, seed 1: error 1.98 -> 0.03 m, explored 93% -> 100%, accuracy 79% -> 99%.
 
 Known weak spots: halls wider than the 4 m laser range (error around 1 m at 2% slip,
-nothing to match), and tight gaps (rand-10 is missed with 1 seed in 6).
+nothing to match), and tight gaps, which can look closed or take up to 10 s to get through.

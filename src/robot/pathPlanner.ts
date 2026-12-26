@@ -25,18 +25,22 @@ export function findPath(space: DriveSpace, start: number, goal: number): Path |
     const dy = Math.abs(row - target.row);
     return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
   };
-  return search(space, start, (index) => index === goal, distanceLeft);
+  return search(space, start, (index) => (index === goal ? 0 : null), distanceLeft);
 }
 
-/** The path to the closest cell that counts as a goal. Without one target, it searches in all directions. */
-export function findNearest(space: DriveSpace, start: number, isGoal: (index: number) => boolean): Path | null {
-  return search(space, start, isGoal, () => 0);
+/**
+ * The path to the cheapest goal. Without one target, it searches in all directions.
+ * `goalCost` returns null for cells that are no goal, and otherwise what choosing it
+ * costs on top of driving there.
+ */
+export function findCheapest(space: DriveSpace, start: number, goalCost: (index: number) => number | null): Path | null {
+  return search(space, start, goalCost, () => 0);
 }
 
 function search(
   space: DriveSpace,
   start: number,
-  isGoal: (index: number) => boolean,
+  goalCost: (index: number) => number | null,
   estimateCostLeft: (index: number) => number,
 ): Path | null {
   const { shape } = space;
@@ -45,6 +49,9 @@ function search(
   const done = new Uint8Array(cellCount(shape));
   const queue = new PriorityQueue();
 
+  let best: number | null = null;
+  let bestCost = Infinity;
+
   costSoFar[start] = 0;
   queue.push(start, estimateCostLeft(start));
 
@@ -52,7 +59,13 @@ function search(
     const current = queue.pop();
     if (done[current]) continue;
     done[current] = 1;
-    if (isGoal(current)) return tracePath(cameFrom, current);
+    // Cells come out in order of cost, so from here on nothing can beat the best goal.
+    if (costSoFar[current] + estimateCostLeft(current) >= bestCost) break;
+    const extra = goalCost(current);
+    if (extra !== null && costSoFar[current] + extra < bestCost) {
+      best = current;
+      bestCost = costSoFar[current] + extra;
+    }
 
     const { column, row } = cellFromIndex(shape, current);
     for (const { dx, dy, length } of NEIGHBOURS) {
@@ -67,7 +80,7 @@ function search(
       queue.push(next, cost + estimateCostLeft(next));
     }
   }
-  return null;
+  return best === null ? null : tracePath(cameFrom, best);
 }
 
 function tracePath(cameFrom: Int32Array, goal: number): Path {
