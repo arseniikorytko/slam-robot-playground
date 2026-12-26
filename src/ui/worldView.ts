@@ -1,10 +1,12 @@
-import type { Pose } from "../shared/geometry.ts";
+import { distanceBetween, type Pose } from "../shared/geometry.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import type { Simulator } from "../sim/simulator.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 import { CellLayer } from "./cellLayer.ts";
-import { drawCrashes, drawLaserBeams, drawMetreGrid, drawRobot } from "./drawing.ts";
+import { drawCrashes, drawGhost, drawLaserBeams, drawMetreGrid, drawRobot } from "./drawing.ts";
 import { COLORS } from "./theme.ts";
+
+const GHOST_DISTANCE = 0.05;
 
 /** Draws the left panel: the real building and the real robot. */
 export class WorldView {
@@ -16,12 +18,14 @@ export class WorldView {
     this.cells = new CellLayer(surface.shape, COLORS.floor);
   }
 
-  draw({ building, crashes }: Simulator, robotPose: Pose, scan: LaserScan): void {
+  draw({ building, crashes }: Simulator, robotPose: Pose, believedPose: Pose, scan: LaserScan): void {
     this.surface.beginFrame();
     this.cells.draw(this.surface, (index) => (building.walls[index] ? COLORS.wall : COLORS.floor));
     drawMetreGrid(this.surface);
     drawLaserBeams(this.surface, robotPose, scan);
     drawCrashes(this.surface, crashes);
+    // While the guess is almost right, the ghost would only clutter the robot.
+    if (distanceBetween(robotPose, believedPose) > GHOST_DISTANCE) drawGhost(this.surface, believedPose, robotPose);
     drawRobot(this.surface, robotPose);
   }
 }

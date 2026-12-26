@@ -1,5 +1,5 @@
 import type { Point, Pose } from "../shared/geometry.ts";
-import { cellAt, cellCount, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCount, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
 import type { LaserBeam, LaserScan } from "../shared/laserScan.ts";
 import { walkRay } from "../shared/raycast.ts";
 
@@ -30,10 +30,8 @@ export class OccupancyMap {
   knownCells = 0;
   private readonly scores: Float32Array;
   private readonly states: CellState[];
-  /**
-   * Real walls don't line up with the grid once the robot has drifted. This is how far
-   * each wall cell must be moved to match the laser hits, in metres.
-   */
+  // Real walls don't line up with the grid once the robot has drifted,
+  // so each wall cell remembers how far off the measured wall is.
   private readonly shiftX: Float32Array;
   private readonly shiftY: Float32Array;
 
@@ -55,10 +53,9 @@ export class OccupancyMap {
     return isInside(this.shape, column, row) ? this.stateOf(cellIndex(this.shape, column, row)) : "unknown";
   }
 
-  /** Distance from a point to a wall cell, measured to where the laser really hit it. */
-  distanceToWallCell(column: number, row: number, x: number, y: number): number {
-    const index = cellIndex(this.shape, column, row);
-    return distanceToCell(this.shape, column, row, x - this.shiftX[index], y - this.shiftY[index]);
+  /** How far a wall cell must be moved to match the laser hits, in metres. */
+  shiftOf(index: number): Point {
+    return { x: this.shiftX[index], y: this.shiftY[index] };
   }
 
   /** Adds one laser scan, taken from the place where the robot believes it is. */

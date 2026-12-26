@@ -53,11 +53,17 @@
             <button id="start" class="primary">Start</button>
             <button id="reset">Reset</button>
           </div>
-          <label class="speed">
+          <label class="slider" title="How badly the wheels slip. The robot counts its wheel turns to know where it is.">
+            Wheel slip
+            <input id="slip" type="range" min="0" max="2" step="0.25" />
+            <output id="slip-label" for="slip"></output>
+          </label>
+          <label class="slider">
             Speed
             <input id="speed" type="range" min="0" max="5" step="1" value="2" />
             <output id="speed-label" for="speed"></output>
           </label>
+          <label class="checkbox"><input id="compare" type="checkbox" /> Show the real walls</label>
         </div>
       </section>
     </main>
@@ -67,11 +73,15 @@
       <div><dt>Explored</dt><dd id="stat-explored"></dd></div>
       <div><dt>Simulated time</dt><dd id="stat-time"></dd></div>
       <div><dt>Distance</dt><dd id="stat-distance"></dd></div>
+      <div><dt>Position error</dt><dd id="stat-error"></dd></div>
+      <div><dt>Map accuracy</dt><dd id="stat-accuracy"></dd></div>
       <div><dt>Emergency stops</dt><dd id="stat-stops"></dd></div>
       <div><dt>Crashes</dt><dd id="stat-crashes"></dd></div>
     </dl>
 
     <p class="tip">
+      The dashed ghost is where the robot <em>thinks</em> it is. Its wheels slip, so its guess drifts and its map bends.
+      <br />
       Tip: hold <kbd>Shift</kbd> to draw a straight wall. You can also draw and erase while the robot is driving,
       but it only notices changes that its laser can see. Press Reset for a fresh start.
     </p>

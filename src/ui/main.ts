@@ -3,6 +3,7 @@ import { createRandom } from "../shared/random.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import { createEmptyBuilding, fromBuildingFile, PLOT, type Building } from "../sim/building.ts";
 import { LASER, scanWithLaser } from "../sim/laser.ts";
+import { DEFAULT_WHEEL_SLIP } from "../sim/mission.ts";
 import { BuildingEditor, type Tool } from "./buildingEditor.ts";
 import { downloadBuilding, readBuilding } from "./buildingFiles.ts";
 import { CanvasSurface } from "./canvasSurface.ts";
@@ -82,6 +83,19 @@ function applySpeed(): void {
 speedSlider.addEventListener("input", applySpeed);
 applySpeed();
 
+const slipSlider = element<HTMLInputElement>("slip");
+slipSlider.valueAsNumber = DEFAULT_WHEEL_SLIP * 100;
+
+function applySlip(): void {
+  const percent = slipSlider.valueAsNumber;
+  player.setWheelSlip(percent / 100);
+  element("slip-label").textContent = percent === 0 ? "off" : `${percent}%`;
+}
+slipSlider.addEventListener("input", applySlip);
+applySlip();
+
+const compareCheckbox = element<HTMLInputElement>("compare");
+
 // --- Drawing every frame ---
 
 // The beams on screen are drawn without noise and at the in-between position,
@@ -99,8 +113,8 @@ function drawFrame(now: number): void {
 
   const { mission, smoothPoses, trail, isPlaying } = player;
   const beams = scanWithLaser(building, smoothPoses.real, displayRandom, DISPLAY_LASER);
-  worldView.draw(mission.simulator, smoothPoses.real, beams);
-  mapView.draw(mission.robot, smoothPoses.believed, trail);
+  worldView.draw(mission.simulator, smoothPoses.real, smoothPoses.believed, beams);
+  mapView.draw(mission.robot, smoothPoses.believed, trail, compareCheckbox.checked ? building : null);
   statsBar.update(mission, isPlaying);
 
   startButton.textContent = isPlaying ? "Pause" : "Start";

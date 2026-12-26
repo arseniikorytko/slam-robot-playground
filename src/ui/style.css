@@ -142,7 +142,8 @@ button:disabled {
   cursor: default;
 }
 
-.speed {
+.slider,
+.checkbox {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -150,13 +151,13 @@ button:disabled {
   color: var(--muted);
 }
 
-.speed input {
-  width: 130px;
+.slider input {
+  width: 90px;
   accent-color: var(--accent);
 }
 
-.speed output {
-  width: 32px;
+.slider output {
+  width: 42px;
   color: var(--text);
 }
 
@@ -196,7 +197,7 @@ button:disabled {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 12px;
   margin: 16px 0 0;
 }
@@ -228,7 +229,13 @@ button:disabled {
   color: var(--accent);
 }
 
+.checkbox input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .tip {
+  line-height: 1.6;
   margin: 14px 0 0;
   font-size: 13px;
   color: var(--muted);

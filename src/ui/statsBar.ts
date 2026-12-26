@@ -1,5 +1,5 @@
 import type { Mission } from "../sim/mission.ts";
-import { scoreMap } from "../sim/scoring.ts";
+import { scoreMap, type Score } from "../sim/scoring.ts";
 import { element } from "./dom.ts";
 
 /** Scoring looks at the whole building, so do it only a few times per second. */
@@ -7,13 +7,13 @@ const SCORE_INTERVAL_MS = 250;
 
 /** The row of numbers below the panels. */
 export class StatsBar {
-  private explored = 0;
+  private score: Score = { explored: 0, accuracy: 1 };
   private nextScoreAt = 0;
 
-  update({ robot, simulator, isFinished }: Mission, isPlaying: boolean): void {
+  update({ robot, simulator, isFinished, positionError }: Mission, isPlaying: boolean): void {
     const now = performance.now();
     if (now >= this.nextScoreAt) {
-      this.explored = scoreMap(simulator.building, robot.map, simulator.truePose).explored;
+      this.score = scoreMap(simulator.building, robot.map, simulator.truePose);
       this.nextScoreAt = now + SCORE_INTERVAL_MS;
     }
     const hasStarted = simulator.time > 0;
@@ -22,7 +22,9 @@ export class StatsBar {
     element("stat-status").textContent = status[0].toUpperCase() + status.slice(1);
     element("stat-status").classList.toggle("good", isFinished);
     // Round down, so it never says 100% too early.
-    element("stat-explored").textContent = `${Math.floor(this.explored * 100)}%`;
+    element("stat-explored").textContent = `${Math.floor(this.score.explored * 100)}%`;
+    element("stat-accuracy").textContent = hasStarted ? `${Math.floor(this.score.accuracy * 100)}%` : "–";
+    element("stat-error").textContent = `${positionError.toFixed(2)} m`;
     element("stat-time").textContent = formatTime(simulator.time);
     element("stat-distance").textContent = `${simulator.distanceDriven.toFixed(1)} m`;
     element("stat-stops").textContent = String(robot.emergencyStops);

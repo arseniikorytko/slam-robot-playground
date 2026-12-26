@@ -1,5 +1,5 @@
 import { distanceBetween, type Point } from "../shared/geometry.ts";
-import { cellAt, cellCenter, cellCount, cellFromIndex, cellIndex, isInside, leftOf, topOf, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCenter, cellCount, cellFromIndex, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import type { OccupancyMap } from "./occupancyMap.ts";
 
@@ -109,7 +109,8 @@ export class DriveSpace {
     for (let r = row - reach; r <= row + reach; r++) {
       for (let c = column - reach; c <= column + reach; c++) {
         if (!isInside(this.shape, c, r) || this.map.stateOf(cellIndex(this.shape, c, r)) !== "wall") continue;
-        nearest = Math.min(nearest, this.map.distanceToWallCell(c, r, point.x, point.y));
+        const shift = this.map.shiftOf(cellIndex(this.shape, c, r));
+        nearest = Math.min(nearest, distanceToCell(this.shape, c, r, point.x - shift.x, point.y - shift.y));
       }
     }
     return nearest;
@@ -136,22 +137,28 @@ export class DriveSpace {
   }
 }
 
+/** For every cell: the distance from its middle to the nearest wall. Runs at every plan, so it must be fast. */
 function measureClearance(map: OccupancyMap): Float32Array {
   const { shape } = map;
-  const clearance = new Float32Array(cellCount(shape)).fill(COMFORTABLE_CLEARANCE);
-  const reach = Math.ceil(COMFORTABLE_CLEARANCE / shape.cellSize);
+  const { cellSize } = shape;
+  const reach = Math.ceil(COMFORTABLE_CLEARANCE / cellSize);
+  // Comparing squared distances gives the same winner and avoids thousands of square roots.
+  const squared = new Float32Array(cellCount(shape)).fill(COMFORTABLE_CLEARANCE ** 2);
 
-  for (let index = 0; index < clearance.length; index++) {
+  for (let index = 0; index < squared.length; index++) {
     if (map.stateOf(index) !== "wall") continue;
     const wall = cellFromIndex(shape, index);
-    for (let row = wall.row - reach; row <= wall.row + reach; row++) {
-      for (let column = wall.column - reach; column <= wall.column + reach; column++) {
-        if (!isInside(shape, column, row)) continue;
-        const near = cellIndex(shape, column, row);
-        const distance = map.distanceToWallCell(wall.column, wall.row, leftOf(shape, column + 0.5), topOf(shape, row + 0.5));
-        if (distance < clearance[near]) clearance[near] = distance;
+    const shift = map.shiftOf(index);
+    for (let dy = -reach; dy <= reach; dy++) {
+      const gapY = Math.max(0, Math.abs(dy * cellSize - shift.y) - cellSize / 2);
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (!isInside(shape, wall.column + dx, wall.row + dy)) continue;
+        const gapX = Math.max(0, Math.abs(dx * cellSize - shift.x) - cellSize / 2);
+        const near = cellIndex(shape, wall.column + dx, wall.row + dy);
+        const distance = gapX * gapX + gapY * gapY;
+        if (distance < squared[near]) squared[near] = distance;
       }
     }
   }
-  return clearance;
+  return squared.map(Math.sqrt);
 }

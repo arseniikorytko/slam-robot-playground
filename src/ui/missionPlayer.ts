@@ -1,7 +1,7 @@
 import { distanceBetween, normalizeAngle, type Point, type Pose } from "../shared/geometry.ts";
 import { TICK_SECONDS } from "../shared/robotInterface.ts";
 import type { Building } from "../sim/building.ts";
-import { Mission } from "../sim/mission.ts";
+import { DEFAULT_WHEEL_SLIP, Mission } from "../sim/mission.ts";
 
 /** If the computer can't keep up, slow the robot down instead of freezing the page. */
 const MAX_WORK_PER_FRAME_MS = 12;
@@ -18,6 +18,7 @@ export class MissionPlayer {
   isPlaying = false;
   /** 1 is real time, 2 is twice as fast. */
   speed = 1;
+  private wheelSlip = DEFAULT_WHEEL_SLIP;
   /** Where the robot believes it has been. */
   trail: Point[] = [];
 
@@ -32,11 +33,17 @@ export class MissionPlayer {
   }
 
   restart(building: Building): void {
-    this.mission = new Mission(building);
+    this.mission = new Mission(building, { wheelSlip: this.wheelSlip });
     this.before = this.after = this.readPoses();
     this.isPlaying = false;
     this.trail = [];
     this.backlog = 0;
+  }
+
+  /** Works at once, even while the robot is driving. */
+  setWheelSlip(slip: number): void {
+    this.wheelSlip = slip;
+    this.mission.simulator.wheels.slip = slip;
   }
 
   /** If the robot had already finished, let it check what changed. */

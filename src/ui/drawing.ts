@@ -1,6 +1,8 @@
 import type { Point, Pose } from "../shared/geometry.ts";
+import { cellIndex, isInside, leftOf, topOf } from "../shared/grid.ts";
 import type { LaserScan } from "../shared/laserScan.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
+import type { Building } from "../sim/building.ts";
 import type { CanvasSurface } from "./canvasSurface.ts";
 import { COLORS } from "./theme.ts";
 
@@ -111,4 +113,54 @@ export function drawRobot({ context }: CanvasSurface, pose: Pose): void {
   context.lineTo(-0.06, -0.09);
   context.fill();
   context.restore();
+}
+
+/** Where the robot believes it is: a dashed outline, tied to the real robot by a line. */
+export function drawGhost({ context }: CanvasSurface, believed: Pose, real: Pose): void {
+  context.strokeStyle = COLORS.ghost;
+  context.lineWidth = 0.03;
+  context.setLineDash([0.08, 0.06]);
+  context.beginPath();
+  context.moveTo(real.x, real.y);
+  context.lineTo(believed.x, believed.y);
+  context.stroke();
+
+  context.beginPath();
+  context.arc(believed.x, believed.y, ROBOT_RADIUS, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.beginPath();
+  context.moveTo(believed.x, believed.y);
+  context.lineTo(
+    believed.x + Math.cos(believed.heading) * ROBOT_RADIUS,
+    believed.y + Math.sin(believed.heading) * ROBOT_RADIUS,
+  );
+  context.stroke();
+}
+
+/** Outlines the real walls, to compare them with the robot's map. */
+export function drawRealWalls({ context }: CanvasSurface, { shape, walls }: Building): void {
+  const isWall = (column: number, row: number) =>
+    isInside(shape, column, row) && walls[cellIndex(shape, column, row)] === 1;
+
+  context.beginPath();
+  for (let row = 0; row <= shape.rows; row++) {
+    for (let column = 0; column <= shape.columns; column++) {
+      const x = leftOf(shape, column);
+      const y = topOf(shape, row);
+      // Draw a line wherever wall and floor meet.
+      if (isWall(column, row) !== isWall(column - 1, row)) {
+        context.moveTo(x, y);
+        context.lineTo(x, y + shape.cellSize);
+      }
+      if (isWall(column, row) !== isWall(column, row - 1)) {
+        context.moveTo(x, y);
+        context.lineTo(x + shape.cellSize, y);
+      }
+    }
+  }
+  context.strokeStyle = COLORS.realWall;
+  context.lineWidth = 0.03;
+  context.stroke();
 }

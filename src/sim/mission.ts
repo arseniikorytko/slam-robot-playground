@@ -4,8 +4,8 @@ import type { Building } from "./building.ts";
 import { Simulator } from "./simulator.ts";
 
 export const DEFAULT_SEED = 1;
-/** Each wheel is typically wrong by 1 cm per metre. */
-export const DEFAULT_WHEEL_SLIP = 0.01;
+/** Each wheel is typically wrong by half a centimetre per metre. That adds up quickly. */
+export const DEFAULT_WHEEL_SLIP = 0.005;
 
 export interface MissionOptions {
   seed?: number;
