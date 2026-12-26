@@ -44,7 +44,7 @@ const WEAK_DIRECTION = 0.02;
  * At least this many beams must agree, and this share of all beams that can be compared.
  * Both scans must also overlap: a small piece of similar wall proves nothing.
  */
-const PROOF = { beams: 60, share: 0.9, overlap: 0.4 };
+const PROOF = { beams: 45, share: 0.9, overlap: 0.4 };
 const PROOF_WITH_WHEELS = { beams: 25, share: 0.75, overlap: 0 };
 /** How many (squared) times the expected error two positions must be apart to count as different. */
 const DIFFERENT = 50;

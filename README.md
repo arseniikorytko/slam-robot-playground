@@ -71,6 +71,9 @@ metres away from where it thinks it is, and it draws every new wall in the wrong
 This is called graph SLAM: scan matching, loop closure and pose graph optimization.
 Switch off **Self-correction** on the page to see what happens without it.
 
+It still has weak spots. In a hall wider than its 4 m laser range there is nothing to
+compare, so it can drift. And a gap with only 2 cm to spare on each side may look closed.
+
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
 ## Run it without a browser
@@ -85,6 +88,7 @@ It prints crashes, simulated time, how much of the reachable space was explored 
 how accurate the map is. Add `--map` to see the map as text. Randomness uses a fixed
 seed, so every run can be repeated exactly; change it with `--seed 2`. Set the wheel
 slip in percent with `--slip 1`, or use `--slip 0` for perfect wheels.
+With `--no-correction` the robot only counts its wheel turns, so its map bends.
 
 ## Tests
 
@@ -96,6 +100,6 @@ npm test
 
 - [x] **Stage 1:** explore and map any building
 - [x] **Stage 2:** the wheels slip, so the robot gets lost and the map bends
-- [ ] **Stage 3:** the robot recognizes places it has been and corrects its map (loop closure)
+- [x] **Stage 3:** the robot recognizes places it has been and corrects its map (loop closure)
 - [ ] **Stage 4:** scores, and tricks such as glass walls
 - [ ] **Stage 5:** shared buildings, replays and a ranking of the hardest maps

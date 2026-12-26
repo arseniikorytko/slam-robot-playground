@@ -90,12 +90,14 @@ export class OccupancyMap {
     this.touchedCount = 0;
   }
 
-  /** Copies free floor from an older map, wherever this map doesn't know anything yet. */
-  keepFreeCellsOf(older: OccupancyMap): void {
+  /** Copies cells from an older map, wherever this map doesn't know anything yet. */
+  fillGapsFrom(older: OccupancyMap): void {
     this.states.forEach((state, index) => {
-      if (state !== "unknown" || older.states[index] !== "free") return;
-      this.states[index] = "free";
+      if (state !== "unknown" || older.states[index] === "unknown") return;
+      this.states[index] = older.states[index];
       this.scores[index] = older.scores[index];
+      this.shiftX[index] = older.shiftX[index];
+      this.shiftY[index] = older.shiftY[index];
       this.knownCells++;
     });
   }

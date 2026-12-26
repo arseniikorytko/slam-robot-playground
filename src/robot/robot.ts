@@ -133,7 +133,7 @@ export class Robot {
     job.map.addScan(this.pose, scan, VOTES_PER_BREADCRUMB);
     if (job.isSmallCorrection) {
       // Breadcrumbs miss a few spots that were only seen in between. Don't go back for those.
-      job.map.keepFreeCellsOf(this.map);
+      job.map.fillGapsFrom(this.map);
     } else {
       // Everything the robot remembers about cells has moved.
       this.ignoredFrontiers.clear();

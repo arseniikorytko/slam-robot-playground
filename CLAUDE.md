@@ -6,8 +6,8 @@ It will become a public GitHub repo, so code must be clean and easy to read.
 
 ## The full plan
 - **Stage 1 (done):** draw a building; the robot explores and maps it.
-- **Stage 2 (now):** the wheels slip, so the position guess drifts and the map bends.
-- **Stage 3:** the robot fixes itself. It saves "breadcrumbs" (position guess +
+- **Stage 2 (done):** the wheels slip, so the position guess drifts and the map bends.
+- **Stage 3 (done):** the robot fixes itself. It saves "breadcrumbs" (position guess +
   laser scan), recognizes places it has been, and corrects its whole path and map
   (loop closure, pose graph optimization).
 - **Stage 4:** accuracy score, time, and tricks such as glass walls the laser can't see.
@@ -61,8 +61,8 @@ with it before starting the next one.
 - Keep this file up to date so a new session can continue.
 
 ## Commands
-- `npm run dev` website, `npm test` tests (10-20 s), `npm run build` type check + build
-- `npm run headless -- buildings/test/*.json [--seed 2] [--slip 0] [--map] [--max-time 600]`
+- `npm run dev` website, `npm test` tests (about 40 s), `npm run build` type check + build
+- `npm run headless -- buildings/test/*.json [--seed 2] [--slip 0] [--no-correction] [--map] [--max-time 600]`
 
 ## How the code fits together
 - `src/shared/robotInterface.ts` is the only link between robot and world: sensor
@@ -76,7 +76,10 @@ with it before starting the next one.
 - Grids can have a border (`borderColumns/Rows`): the robot's map is larger than the
   plot, because a lost robot may believe it is outside. Always convert between metres
   and cells with the helpers in `src/shared/grid.ts`.
-- **Stage 3 starts here:** write a new `PositionEstimator` (`src/robot/positionEstimator.ts`).
+- Self-correction (Stage 3) is `SelfCorrectingEstimator` (`src/robot/selfCorrectingEstimator.ts`):
+  breadcrumbs, `scanOutline.ts` + `scanMatcher.ts` (compare two scans), `poseGraph.ts`
+  (relax the path). `robot.ts` draws a new map whenever `corrections` goes up, 40
+  breadcrumbs per tick, while the robot stands still. Without it: `WheelEstimator`.
 - Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.
 
 ## Lessons from testing (don't undo these)
@@ -93,7 +96,18 @@ with it before starting the next one.
 - Drifting maps (Stage 2): a seen cell must never become unknown again, or the robot
   explores forever. Wall cells remember their exact offset, and one hit outweighs 3
   passing beams, or doors look too narrow and thin pillars vanish from the map.
-- With slip, 50 cm corridors can look closed. Accepted: that is part of the game.
+- The corrected map is precise to 1 or 2 cm, so gaps of about 50 cm can look closed.
+  Accepted: that is part of the game.
+- Walls have two sides (Stage 3). Without comparing which way walls face, the robot
+  matched the front of a wall with its back, and maps shifted by exactly 20 cm.
+- Search only as far as the robot is unsure about that one place (`uncertaintiesFrom`).
+  Refuse matches that are ambiguous, overlap too little, or contradict the path.
+  When links contradict, drop only the worst one and look again.
+- Corridors say nothing about how far along the robot is (`forgetWeakDirection`).
+- After a small correction, keep what the old map knew, walls too (`fillGapsFrom`).
+  Otherwise every redraw creates new edges and the robot drives on for minutes.
+- Tried without success: an extra breadcrumb at every goal (slower), redrawing the map
+  before giving up (no gain), 60 instead of 45 agreeing beams (gets lost in big halls).
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -117,11 +131,19 @@ Stage 2:
 - [x] 4. `--slip` in headless mode
 - [x] 5. robot-tester: 353 runs, 0 crashes, 0 unfinished, longest standstill 5.8 s
 
-**Stage 2 is done. Waiting for the user to play with it and approve Stage 3.**
+Stage 3:
+- [x] 1. Scan matching and pose graph + tests
+- [x] 2. Breadcrumbs, recognizing places, correcting the path
+- [x] 3. Redrawing the map
+- [x] 4. Page: breadcrumbs, green lines, Self-correction switch, `--no-correction`
+- [x] 5. robot-tester: two rounds. The last two fixes were checked in the main session.
 
-Benchmark for Stage 3 (default slip 0.5%). These come from the bent map, so they
-were left alone on purpose. Correcting the position should improve all of them:
-- 50 random buildings: median position error 1.79 m, median explored 95%.
-- Maze: only 36-84% explored over 15 seeds, because doubled walls close real openings.
-- Long corridor: explored after 15-45 s, but keeps driving up and down for 100-150 s.
-- Example building, seed 1: 1.98 m position error, 93% explored, 79% accuracy.
+**Stage 3 is done. Waiting for the user to play with it and approve Stage 4.**
+
+Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
+- 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.20 m, 0 crashes.
+- Maze: explored 36-84% -> 100% (seeds 1, 7, 10, 11), slowest tick about 0.12 s.
+- Example building, seed 1: error 1.98 -> 0.02 m, explored 93% -> 100%, accuracy 79% -> 98%.
+
+Known weak spots: halls wider than the 4 m laser range (error around 1 m at 2% slip,
+nothing to match), and tight gaps (rand-10 is missed with 1 seed in 6).
