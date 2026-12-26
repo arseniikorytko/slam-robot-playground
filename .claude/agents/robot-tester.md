@@ -42,9 +42,12 @@ In the normal mode:
   recognized the wrong place.
 - Less than 95% explored, unless the missed part is behind a gap narrower than 60 cm.
   Such gaps may look closed, because the map is only precise to 1 or 2 cm.
-- Map accuracy below 95%.
+- Map accuracy below 97%. It is a wall score: drawn walls may be up to 10 cm off, so
+  even a slightly bent map gets close to 100%. "Found walls" and "True walls" tell
+  whether walls are missing or invented (or in the wrong place).
 
-With `--no-correction` and slipping wheels the map is supposed to bend. That is not a failure.
+With `--no-correction` and slipping wheels the map is supposed to bend, and accuracy is often
+below 50%. That is not a failure.
 
 Know the design before you call something a bug: a door of 40 cm is exactly as
 wide as the robot, so refusing it is correct. Closed-off rooms are not reachable

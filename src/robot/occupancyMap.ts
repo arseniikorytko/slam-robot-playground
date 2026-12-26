@@ -66,6 +66,13 @@ export class OccupancyMap {
     return isInside(this.shape, column, row) ? this.stateOf(cellIndex(this.shape, column, row)) : "unknown";
   }
 
+  /** The indexes of all wall cells. */
+  findWalls(): number[] {
+    const walls: number[] = [];
+    for (let index = 0; index < cellCount(this.shape); index++) if (this.stateOf(index) === "wall") walls.push(index);
+    return walls;
+  }
+
   /** How far a wall cell must be moved to match the laser hits, in metres. */
   shiftOf(index: number): Point {
     return { x: this.shiftX[index], y: this.shiftY[index] };

@@ -80,6 +80,10 @@ with it before starting the next one.
   breadcrumbs, `scanOutline.ts` + `scanMatcher.ts` (compare two scans), `poseGraph.ts`
   (relax the path). `robot.ts` draws a new map whenever `corrections` goes up, 40
   breadcrumbs per tick, while the robot stands still. Without it: `WheelEstimator`.
+- Map accuracy (`src/sim/scoring.ts`) is an F1 score of "found walls" and "true walls" with a
+  10 cm tolerance (one cell, not diagonal). Only walls that the laser can see from where the robot
+  can stand count (`visibleWalls.ts`). Unexplored areas only lower "Explored", so the page doesn't
+  punish a map twice or start at 0%. Numbers from before this change are not comparable.
 - Plot 16 x 12 m, cells 10 cm, robot radius 20 cm, laser range 4 m.
 
 ## Lessons from testing (don't undo these)
@@ -142,6 +146,9 @@ Stage 3:
 - [x] 5. robot-tester: two rounds. The last two fixes were checked in the main session.
 - [x] 6. Turning around costs extra, so the robot finishes what is ahead first.
   50 random buildings: time 136 -> 122 s, full stops 31 -> 20, explored 99.3 -> 99.99%.
+
+- [x] 7. Fairer map accuracy. 50 random buildings, 0.5% slip, median: with self-correction
+  99.6 (old score) -> 99.9%, without it 89.8 -> 29.2%.
 
 **Stage 3 is done. Waiting for the user to play with it and approve Stage 4.**
 

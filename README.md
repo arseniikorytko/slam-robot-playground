@@ -76,6 +76,17 @@ compare, so it can drift. And a gap with only 2 cm to spare on each side may loo
 
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
+## How the map is scored
+
+- **Explored:** how much of the floor that the robot can reach is on its map.
+- **Map accuracy:** do the walls match? A drawn wall may be up to 10 cm off. It combines
+  two questions into one number (the F1 score), so drawing too few or too many walls both cost points:
+  - *Found walls:* how many of the real walls did the robot draw?
+  - *True walls:* how many of the walls it drew are real?
+
+Only walls that the laser can see from somewhere the robot can go count, so not the insides
+of thick walls. Areas it hasn't explored yet lower "Explored", not the accuracy.
+
 ## Run it without a browser
 
 The same robot code, at full speed. Buildings you save on the website work here too.

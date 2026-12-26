@@ -72,13 +72,15 @@ describe("mission with slipping wheels", () => {
     expect(simulator.crashes).toEqual([]);
     expect(positionError).toBeLessThan(0.05);
     expect(score.explored).toBeGreaterThan(0.99);
-    expect(score.accuracy).toBeGreaterThan(0.95);
+    expect(score.accuracy).toBeGreaterThan(0.97);
   });
 
   it("loses track of its position without self-correction, but still finishes without crashing", () => {
     const mission = explore(twoRooms(), { wheelSlip: 0.02, selfCorrection: false });
+    const { simulator, robot } = mission;
     expect(mission.isFinished).toBe(true);
-    expect(mission.simulator.crashes).toEqual([]);
+    expect(simulator.crashes).toEqual([]);
+    expect(scoreMap(simulator.building, robot.map, simulator.truePose).accuracy).toBeLessThan(0.8);
     expect(mission.positionError).toBeGreaterThan(0.05);
   });
 

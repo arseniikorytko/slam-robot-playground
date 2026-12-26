@@ -7,7 +7,7 @@ const SCORE_INTERVAL_MS = 250;
 
 /** The row of numbers below the panels. */
 export class StatsBar {
-  private score: Score = { explored: 0, accuracy: 1 };
+  private score: Score = { explored: 0, foundWalls: 0, trueWalls: 0, accuracy: 0 };
   private nextScoreAt = 0;
 
   update({ robot, simulator, isFinished, positionError }: Mission, isPlaying: boolean): void {

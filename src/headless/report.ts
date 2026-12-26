@@ -20,6 +20,8 @@ export function describeResults(mission: Mission, { seed, wheelSlip }: Required<
     `  Position error    ${mission.positionError.toFixed(2)} m at the end`,
     `  Explored          ${showPercent(score.explored)} of reachable space`,
     `  Map accuracy      ${showPercent(score.accuracy)}`,
+    `    Found walls     ${showPercent(score.foundWalls)} of the real walls it saw are on the map`,
+    `    True walls      ${showPercent(score.trueWalls)} of the walls on the map are real`,
   ];
   const [missed] = findMissedFloor(mission);
   if (missed) lines.push(`  Missed floor near ${showPoint(missed)}`);
@@ -56,7 +58,7 @@ export function drawMapAsText({ simulator, robot }: Mission): string {
 function findMissedFloor({ simulator, robot }: Pick<Mission, "simulator" | "robot">): Point[] {
   const { building, truePose } = simulator;
   return findReachableFloor(building, truePose)
-    .map((index) => cellCenter(building.shape, index))
+    .reachable.map((index) => cellCenter(building.shape, index))
     .filter((spot) => robot.map.stateAt(spot) === "unknown");
 }
 
