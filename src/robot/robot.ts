@@ -47,9 +47,12 @@ const MAX_CHECK_DISTANCE = 200;
 const MAX_CHECK_LAPS = 2;
 /** On the way back, stay this close to walls, in cells. Without walls in view it would only get more lost. */
 const WALLS_IN_VIEW = 30;
-/** After touching something, first drive back a little to have room for turning. */
-const BACK_OFF_TICKS = 6;
-const BACK_OFF: DriveCommand = { speed: -0.3, turnRate: 0 };
+/** After touching something, first move away a little. Not far: there may be glass on the other side too. */
+const BACK_OFF_TICKS = 3;
+const BACK_OFF_SPEED = 0.3;
+/** After this many bumps without getting further than this, in metres, it is trapped and gives up. */
+const MAX_BUMPS_IN_PLACE = 12;
+const IN_PLACE = 0.15;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
@@ -83,6 +86,9 @@ export class Robot {
   private blockedTicks = 0;
   private readonly touches = new TouchMemory();
   private backOffTicks = 0;
+  private backOff = STAND_STILL;
+  /** How often it bumped into something around the same place. */
+  private bumpsInPlace = { place: { x: 0, y: 0 }, count: 0 };
   /** While set, the robot makes a small move out of a tight spot. */
   private escapePath: Path | null = null;
   private lastPathTick = 0;
@@ -105,7 +111,7 @@ export class Robot {
   think(readings: SensorReadings): DriveCommand {
     this.ticks++;
     this.pose = this.estimator.update(readings);
-    if (readings.bump !== null) this.feelObstacle(readings.bump);
+    if (readings.bump !== null && this.backOffTicks === 0) this.feelObstacle(readings.bump);
     if (this.estimator.corrections > this.correctionsOnMap && !this.newMap) this.startNewMap();
     if (this.newMap && !this.continueNewMap(this.newMap, readings)) return STAND_STILL;
     this.map.addScan(this.pose, readings.scan);
@@ -114,7 +120,7 @@ export class Robot {
     if (this.ticks % TICKS_BETWEEN_PLANS === 0) this.plan();
     if (this.backOffTicks > 0) {
       this.backOffTicks--;
-      return this.applyReflex(BACK_OFF, readings);
+      return this.applyReflex(this.backOff, readings);
     }
     if (!this.path) return STAND_STILL;
 
@@ -132,6 +138,7 @@ export class Robot {
     this.ignoredFrontiers.clear();
     // The glass may be gone, and the laser can't tell.
     this.touches.forget();
+    this.bumpsInPlace.count = 0;
     this.map.removeGlass();
   }
 
@@ -139,7 +146,11 @@ export class Robot {
   private feelObstacle(direction: number): void {
     this.touches.add(this.pose, direction, this.estimator.breadcrumbs.at(-1));
     this.touches.drawOn(this.map);
+    if (distanceBetween(this.pose, this.bumpsInPlace.place) > IN_PLACE) this.bumpsInPlace = { place: this.pose, count: 0 };
+    this.bumpsInPlace.count++;
     this.backOffTicks = BACK_OFF_TICKS;
+    const isInFront = Math.abs(direction) < Math.PI / 2;
+    this.backOff = { speed: isInFront ? -BACK_OFF_SPEED : BACK_OFF_SPEED, turnRate: 0 };
     this.escapePath = null; // it was planned without knowing about this obstacle
   }
 
@@ -214,6 +225,11 @@ export class Robot {
 
   /** Decides where to go and how to get there. */
   private plan(): void {
+    if (this.bumpsInPlace.count >= MAX_BUMPS_IN_PLACE) {
+      this.path = null;
+      this.status = "finished";
+      return;
+    }
     this.space = new DriveSpace(this.map);
     const here = this.currentCell();
     const pathToUnknown = this.planExploring(here);

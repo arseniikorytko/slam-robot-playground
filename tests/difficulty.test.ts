@@ -35,6 +35,10 @@ describe("difficulty", () => {
     expect(rate({ time: 200, floorArea: 200 }).points).toBeLessThan(rate({ time: 200, floorArea: 50 }).points);
   });
 
+  it("doesn't call a tiny empty room difficult", () => {
+    expect(rate({ time: 2.3, floorArea: 1 }).level).toBe("Easy");
+  });
+
   it("gives everything when the robot crashes or never finishes", () => {
     expect(rate({ crashes: 1 }).points).toBe(100);
     expect(rate({ isFinished: false }).points).toBe(100);

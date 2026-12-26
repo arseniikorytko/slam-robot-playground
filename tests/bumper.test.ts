@@ -99,6 +99,31 @@ describe("exploring with glass", () => {
     expect(score.accuracy).toBeGreaterThan(0.97);
   });
 
+  it("gives up when it is wedged between two panes", () => {
+    const building = emptyBuilding();
+    building.robotStart = { x: 5.2, y: 6.15, heading: 0 };
+    // Their ends are 41 cm apart, and the robot is 40 cm wide.
+    addWall(building, 49, 20, 1, 41, GLASS);
+    addWall(building, 54, 62, 1, 41, GLASS);
+    const mission = explore(building);
+    expect(mission.isFinished).toBe(true);
+    expect(mission.simulator.time).toBeLessThan(10);
+    expect(mission.simulator.crashes).toEqual([]);
+  });
+
+  it("finds a 60 cm door in a glass wall", () => {
+    const building = emptyBuilding();
+    building.robotStart = { x: 5, y: 6, heading: 0 };
+    addWall(building, 40, 40, 110, 2);
+    addWall(building, 40, 80, 110, 2);
+    addWall(building, 40, 40, 2, 42);
+    addWall(building, 148, 40, 2, 42);
+    addWall(building, 70, 42, 2, 30, GLASS);
+    addWall(building, 70, 78, 2, 2, GLASS);
+    const { robot, simulator } = explore(building);
+    expect(scoreMap(building, robot.map, simulator.truePose).explored).toBeGreaterThan(0.99);
+  });
+
   it("forgets the glass when the building was changed afterwards", () => {
     const building = emptyBuilding();
     building.robotStart = { x: 5, y: 6, heading: 0 };

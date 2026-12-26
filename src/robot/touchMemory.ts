@@ -4,11 +4,13 @@ import type { OccupancyMap } from "./occupancyMap.ts";
 import type { Breadcrumb } from "./positionEstimator.ts";
 
 /** One touch says little, so assume that the glass goes on this far to both sides, in metres. */
-const PATCH_REACH = 0.15;
+const PATCH_REACH = 0.1;
 /** Two touches this close together are probably on the same pane. The robot doesn't fit in between anyway. */
 const SAME_PANE_DISTANCE = 0.6;
 /** ... if the glass also faced the same way, in radians. */
 const SAME_PANE_ANGLE = 0.3;
+/** A touch this close to an older one teaches nothing new, in metres. */
+const SAME_SPOT = 0.03;
 /** The robot touches the surface. The glass itself lies a little further. */
 const INTO_THE_GLASS = 0.05;
 
@@ -32,6 +34,7 @@ export class TouchMemory {
     const heading = normalizeAngle(robot.heading + direction);
     const reach = ROBOT_RADIUS + INTO_THE_GLASS;
     const spot = { x: robot.x + Math.cos(heading) * reach, y: robot.y + Math.sin(heading) * reach, heading };
+    if (this.findSpots().some((known) => isSamePane(known, spot) && distanceBetween(known, spot) < SAME_SPOT)) return;
     this.touches.push({ crumb, place: crumb ? relativeTo(crumb.pose, spot) : spot });
   }
 
@@ -40,11 +43,16 @@ export class TouchMemory {
   }
 
   drawOn(map: OccupancyMap): void {
-    const spots = this.touches.map(({ crumb, place }) => (crumb ? addRelative(crumb.pose, place) : place));
+    const spots = this.findSpots();
     spots.forEach((spot, i) => {
       map.addGlass(alongGlass(spot, -PATCH_REACH), alongGlass(spot, PATCH_REACH));
       for (const other of spots.slice(0, i)) if (isSamePane(spot, other)) map.addGlass(spot, other);
     });
+  }
+
+  /** Where all touches are on the map, now that the breadcrumbs may have moved. */
+  private findSpots(): Pose[] {
+    return this.touches.map(({ crumb, place }) => (crumb ? addRelative(crumb.pose, place) : place));
   }
 }
 

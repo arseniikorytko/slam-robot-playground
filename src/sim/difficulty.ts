@@ -16,12 +16,15 @@ export interface Difficulty {
   parts: { label: string; points: number; max: number }[];
 }
 
+/** Even a tiny room takes a few seconds, so treat it like a room of this size, in square metres. */
+const MIN_FLOOR_AREA = 30;
+
 // Each part grows evenly from "nothing special" (no points) to "really bad" (all its points).
 // Measured on about 45 buildings: the quickest take 0.3 seconds per square metre, a maze 4.2.
 const PARTS: { label: string; max: number; from: number; to: number; measure: (result: MissionResult) => number }[] = [
   { label: "Missed floor", max: 30, from: 0, to: 0.3, measure: ({ explored }) => 1 - explored },
   { label: "Map mistakes", max: 30, from: 0, to: 0.2, measure: ({ accuracy }) => 1 - accuracy },
-  { label: "Slowed it down", max: 25, from: 0.3, to: 3.3, measure: ({ time, floorArea }) => time / Math.max(floorArea, 1) },
+  { label: "Slowed it down", max: 25, from: 0.3, to: 3.3, measure: ({ time, floorArea }) => time / Math.max(floorArea, MIN_FLOOR_AREA) },
   { label: "Glass bumps", max: 15, from: 0, to: 30, measure: ({ bumps }) => bumps },
 ];
 

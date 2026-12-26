@@ -55,9 +55,10 @@ each. Report laps that never end, that crash, or that leave revealed areas unexp
 
 Glass (`buildings/glass/`, "G" in building files): the laser goes through it and the robot
 finds it with its bumper. Bumps are normal, crashes are not. Report glass if the robot bumps
-into the same spot more than three times, or more than 60 times in one run, if it never
+into the same spot more than three times, if it never
 finds a way around that exists, or if marked glass blocks a gap of 60 cm or more.
-Unreachable rooms behind sealed glass are not a failure.
+Many bumps along a long pane are fine: it feels its way. After 12 bumps within 15 cm it gives up,
+because it is trapped. Unreachable rooms behind sealed glass are not a failure.
 
 Know the design before you call something a bug: a door of 40 cm is exactly as
 wide as the robot, so refusing it is correct. Closed-off rooms are not reachable
