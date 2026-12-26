@@ -115,6 +115,13 @@ with it before starting the next one.
 - Always driving to the nearest unseen spot looks broken: the robot keeps turning back for
   specks behind it. `TURN_AROUND_COST` (robot.ts) makes that unattractive. 20 cells was
   best of 0-45: 30 is a little faster but explored less in two random buildings.
+- Check lap (`planCheckLap` in robot.ts): when everything is explored but the robot's own doubt is
+  above 7 cm, it drives back to a breadcrumb it is sure about. At most 2 laps. It must stay near walls
+  (`landmarks.ts`): crossing the middle of a big hall made it more lost. Tried without success:
+  ignoring new edges during the lap until a correction happens.
+- Not all lost accuracy is drift. Scans between breadcrumbs are drawn before the position is
+  corrected, which smudges walls: 3-5 points at 3% slip. Not fixed yet.
+- Tune on one set of seeds, check on others: the lap gained 2.4 points on the first, 0.6 and 1.1 on new ones.
 - One failed plan doesn't mean finished. Wait a moment and try again.
 - `buildings/hard/` holds buildings that once broke the robot. `npm test` runs them all.
 - New project agents only load when a session starts.
@@ -149,13 +156,16 @@ Stage 3:
 
 - [x] 7. Fairer map accuracy. 50 random buildings, 0.5% slip, median: with self-correction
   99.6 (old score) -> 99.9%, without it 89.8 -> 29.2%.
+- [x] 8. Check lap before finishing. 50 random buildings, average accuracy without -> with:
+  0.5% slip 99.3 -> 99.3%, 1.5% 96.3 -> 98.7%, 3% 89.2 -> 92.1%, for 3-7% more time.
+  robot-tester: two rounds, 0 crashes, every run finished.
 
 **Stage 3 is done. Waiting for the user to play with it and approve Stage 4.**
 
 Scores at the default slip of 0.5%, before (Stage 2) and after (Stage 3):
 - 50 random buildings: median position error 1.83 m -> 0.02 m, worst 3.99 -> 0.26 m, 0 crashes.
-- Maze: explored 36-84% -> 100%, accuracy 96% on average (seeds 1 and 7, after step 6).
-- Example building, seed 1: error 1.98 -> 0.03 m, explored 93% -> 100%, accuracy 79% -> 99%.
+- Maze: explored 36-84% -> 100%, accuracy (old score) 96% on average (seeds 1 and 7, after step 6).
+- Example building, seed 1: error 1.98 -> 0.03 m, explored 93% -> 100%, accuracy (old score) 79% -> 99%.
 
 Known weak spots: halls wider than the 4 m laser range (error around 1 m at 2% slip,
-nothing to match), and tight gaps, which can look closed or take up to 10 s to get through.
+nothing to match, and once it is more than 1 m lost a check lap can make it worse), and tight gaps, which can look closed or take up to 10 s to get through.

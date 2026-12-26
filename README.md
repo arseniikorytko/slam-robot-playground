@@ -28,7 +28,7 @@ Twenty times per simulated second, the robot repeats this loop:
 4. **Plan.** A\* finds a good path there, keeping the robot's body away from the walls.
 5. **Drive.** It follows the path. If the live laser sees something too close, it brakes, whatever the map says.
 
-When it can't reach any more frontiers, it is done.
+When it can't reach any more frontiers, it is done (or it checks its map first, see below).
 
 ## No cheating
 
@@ -67,6 +67,9 @@ metres away from where it thinks it is, and it draws every new wall in the wrong
 4. **Straightening the path.** Imagine rubber bands between the breadcrumbs. A recognized
    place adds a new band, and all breadcrumbs move until the bands are relaxed.
    Then the robot draws its map again.
+5. **Checking its map.** When everything is explored but the robot is unsure where it is,
+   it drives back to a place it knows well. It can't see its real error, but it knows
+   that a little doubt adds up with every step. If it's still sure enough, it skips this.
 
 This is called graph SLAM: scan matching, loop closure and pose graph optimization.
 Switch off **Self-correction** on the page to see what happens without it.

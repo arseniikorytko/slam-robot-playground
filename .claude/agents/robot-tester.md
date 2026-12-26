@@ -49,6 +49,10 @@ In the normal mode:
 With `--no-correction` and slipping wheels the map is supposed to bend, and accuracy is often
 below 50%. That is not a failure.
 
+When everything is explored and the robot is unsure about its position, it drives back to
+a well-known place ("checking its map"). It does that at most twice per run and at most 20 m
+each. Report laps that never end, that crash, or that leave revealed areas unexplored.
+
 Know the design before you call something a bug: a door of 40 cm is exactly as
 wide as the robot, so refusing it is correct. Closed-off rooms are not reachable
 and don't count.

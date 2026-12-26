@@ -31,10 +31,15 @@ export function findPath(space: DriveSpace, start: number, goal: number): Path |
 /**
  * The path to the cheapest goal. Without one target, it searches in all directions.
  * `goalCost` returns null for cells that are no goal, and otherwise what choosing it
- * costs on top of driving there.
+ * costs on top of driving there. The path only uses cells for which `isAllowed` is true.
  */
-export function findCheapest(space: DriveSpace, start: number, goalCost: (index: number) => number | null): Path | null {
-  return search(space, start, goalCost, () => 0);
+export function findCheapest(
+  space: DriveSpace,
+  start: number,
+  goalCost: (index: number) => number | null,
+  isAllowed: (index: number) => boolean = () => true,
+): Path | null {
+  return search(space, start, goalCost, () => 0, isAllowed);
 }
 
 function search(
@@ -42,6 +47,7 @@ function search(
   start: number,
   goalCost: (index: number) => number | null,
   estimateCostLeft: (index: number) => number,
+  isAllowed: (index: number) => boolean = () => true,
 ): Path | null {
   const { shape } = space;
   const costSoFar = new Float64Array(cellCount(shape)).fill(Infinity);
@@ -71,7 +77,7 @@ function search(
     for (const { dx, dy, length } of NEIGHBOURS) {
       if (!isInside(shape, column + dx, row + dy)) continue;
       const next = cellIndex(shape, column + dx, row + dy);
-      if (done[next] || !space.canStep(current, next)) continue;
+      if (done[next] || !isAllowed(next) || !space.canStep(current, next)) continue;
 
       const cost = costSoFar[current] + length * space.costOf(next);
       if (cost >= costSoFar[next]) continue;

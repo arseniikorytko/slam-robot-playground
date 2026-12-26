@@ -90,6 +90,16 @@ export class SelfCorrectingEstimator implements PositionEstimator {
     return this.places[this.places.length - 1].pose;
   }
 
+  /** Only the start is known exactly, so doubt is always measured from there. */
+  estimateDoubt(): number {
+    return this.uncertaintiesFrom(0)[this.places.length - 1];
+  }
+
+  findSurePlaces(maxDoubt: number): Pose[] {
+    const doubts = this.uncertaintiesFrom(0);
+    return this.places.filter((_, i) => doubts[i] < maxDoubt).map((place) => place.pose);
+  }
+
   private addPlace(place: Place): void {
     this.places.push(place);
     this.posesOnMap.push(place.pose);

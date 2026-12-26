@@ -19,6 +19,10 @@ export interface PositionEstimator {
   readonly corrections: number;
   /** How far the last correction moved a breadcrumb at most, in metres. */
   readonly correctionSize: number;
+  /** How unsure it is about its position, in metres. This is its own guess: it can't know the real error. */
+  estimateDoubt(): number;
+  /** Old breadcrumbs that it is surer about than `maxDoubt`, in metres. */
+  findSurePlaces(maxDoubt: number): Pose[];
 }
 
 /**
@@ -39,5 +43,14 @@ export class WheelEstimator implements PositionEstimator {
   update({ wheels }: SensorReadings): Pose {
     this.pose = applyMotion(this.pose, wheels);
     return this.pose;
+  }
+
+  /** It never looks around, so it never notices that something is wrong. */
+  estimateDoubt(): number {
+    return 0;
+  }
+
+  findSurePlaces(): Pose[] {
+    return [];
   }
 }

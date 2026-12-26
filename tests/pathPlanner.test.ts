@@ -74,6 +74,20 @@ describe("path planner", () => {
     expect(path.at(-1)).toBe(sameSide);
   });
 
+  it("stays on the allowed cells", () => {
+    const space = new DriveSpace(fullyKnownMap(emptyBuilding()));
+    const goal = cell(90, 60);
+    const isGoal = (index: number) => (index === goal ? 0 : null);
+    const pool = (index: number) => {
+      const { column, row } = cellFromIndex(PLOT, index);
+      return column > 70 && column < 80 && row > 40;
+    };
+    const path = findCheapest(space, cell(60, 60), isGoal, (index) => !pool(index))!;
+    expect(path.at(-1)).toBe(goal);
+    expect(path.some(pool)).toBe(false);
+    expect(findCheapest(space, cell(60, 60), isGoal, () => false)).toBeNull();
+  });
+
   it("skips a slightly closer goal when choosing it costs extra", () => {
     const space = new DriveSpace(fullyKnownMap(emptyBuilding()));
     const behind = cell(50, 60);

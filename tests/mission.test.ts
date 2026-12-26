@@ -93,6 +93,8 @@ describe("mission with slipping wheels", () => {
       recognized: [],
       corrections: 0,
       correctionSize: 0,
+      estimateDoubt: () => 9,
+      findSurePlaces: () => [{ x: 8, y: 6, heading: 0 }],
     };
     const robot = new Robot(building.shape, building.robotStart, veryLost);
     for (let tick = 0; tick < 200; tick++) simulator.move(robot.think(simulator.readSensors()));
