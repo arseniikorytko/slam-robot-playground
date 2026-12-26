@@ -1,22 +1,34 @@
 import { Robot } from "../robot/robot.ts";
-import { createRandom } from "../shared/random.ts";
+import { distanceBetween } from "../shared/geometry.ts";
 import type { Building } from "./building.ts";
 import { Simulator } from "./simulator.ts";
 
 export const DEFAULT_SEED = 1;
+/** Each wheel is typically wrong by 1 cm per metre. */
+export const DEFAULT_WHEEL_SLIP = 0.01;
+
+export interface MissionOptions {
+  seed?: number;
+  wheelSlip?: number;
+}
 
 /** One robot exploring one building. The website and headless mode both run this. */
 export class Mission {
   readonly simulator: Simulator;
   readonly robot: Robot;
 
-  constructor(building: Building, seed = DEFAULT_SEED) {
-    this.simulator = new Simulator(building, createRandom(seed));
+  constructor(building: Building, { seed = DEFAULT_SEED, wheelSlip = DEFAULT_WHEEL_SLIP }: MissionOptions = {}) {
+    this.simulator = new Simulator(building, seed, wheelSlip);
     this.robot = new Robot(building.shape, building.robotStart);
   }
 
   get isFinished(): boolean {
     return this.robot.status === "finished";
+  }
+
+  /** How far the robot is from where it believes it is, in metres. */
+  get positionError(): number {
+    return distanceBetween(this.simulator.truePose, this.robot.pose);
   }
 
   tick(): void {

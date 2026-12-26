@@ -23,6 +23,10 @@ const PATIENCE_AT_GOAL = 0.5;
 const PATIENCE_WHEN_STUCK = 4;
 /** One failed plan can be bad luck. Only finish after finding nothing for this long. */
 const PATIENCE_BEFORE_FINISHING = 2;
+/** Finish after this many goals in a row that showed almost nothing new. A lost robot could go on forever. */
+const MAX_FRUITLESS_GOALS = 20;
+/** Fewer newly seen cells than this count as "almost nothing". */
+const FRUITLESS_CELLS = 10;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
 
@@ -47,6 +51,8 @@ export class Robot {
   /** While set, the robot makes a small move out of a tight spot. */
   private escapePath: Path | null = null;
   private lastPathTick = 0;
+  private fruitlessGoals = 0;
+  private knownCellsAtLastGoal = 0;
   /** Where and when the robot last made real progress. Used to notice being stuck. */
   private lastProgress: { pose: Pose; tick: number };
 
@@ -78,6 +84,7 @@ export class Robot {
   lookAgain(): void {
     this.status = "looking around";
     this.lastPathTick = this.ticks;
+    this.fruitlessGoals = 0;
     this.ignoredFrontiers.clear();
   }
 
@@ -120,9 +127,12 @@ export class Robot {
 
     // Keep the current goal while there is still something to see, to avoid zigzagging.
     const isGoalStillUseful = goal !== undefined && frontiers.isGoodViewpoint(goal);
-    this.path =
-      (isGoalStillUseful ? findPath(this.space, here, goal) : null) ??
-      findNearest(this.space, here, (index) => frontiers.isGoodViewpoint(index));
+    this.path = isGoalStillUseful ? findPath(this.space, here, goal) : null;
+    if (!this.path) {
+      this.countFruitlessGoals();
+      const isBored = this.fruitlessGoals >= MAX_FRUITLESS_GOALS;
+      this.path = isBored ? null : findNearest(this.space, here, (index) => frontiers.isGoodViewpoint(index));
+    }
 
     if (this.path) {
       this.status = "exploring";
@@ -130,6 +140,13 @@ export class Robot {
     } else if ((this.ticks - this.lastPathTick) * TICK_SECONDS > PATIENCE_BEFORE_FINISHING) {
       this.status = "finished";
     }
+  }
+
+  /** Called whenever the robot needs a new goal: did the last one teach it anything? */
+  private countFruitlessGoals(): void {
+    const newCells = this.map.knownCells - this.knownCellsAtLastGoal;
+    this.fruitlessGoals = newCells < FRUITLESS_CELLS ? this.fruitlessGoals + 1 : 0;
+    this.knownCellsAtLastGoal = this.map.knownCells;
   }
 
   private hasLostPatience(here: number, goal: number): boolean {

@@ -15,9 +15,9 @@ function twoRooms(): Building {
   return building;
 }
 
-describe("mission", () => {
+describe("mission with perfect wheels", () => {
   it("explores two rooms completely without crashing", () => {
-    const { isFinished, simulator, robot } = explore(twoRooms());
+    const { isFinished, simulator, robot } = explore(twoRooms(), { wheelSlip: 0 });
     const score = scoreMap(simulator.building, robot.map, simulator.truePose);
     expect(isFinished).toBe(true);
     expect(simulator.crashes).toEqual([]);
@@ -25,16 +25,16 @@ describe("mission", () => {
     expect(score.accuracy).toBeGreaterThan(0.99);
   });
 
-  it("knows exactly where it is in Stage 1", () => {
-    const { robot, simulator } = explore(twoRooms());
+  it("knows exactly where it is when the wheels never slip", () => {
+    const { robot, simulator } = explore(twoRooms(), { wheelSlip: 0 });
     robot.think(simulator.readSensors());
     expect(robot.pose.x).toBeCloseTo(simulator.truePose.x, 6);
     expect(robot.pose.y).toBeCloseTo(simulator.truePose.y, 6);
   });
 
   it("repeats exactly with the same seed", () => {
-    const first = explore(twoRooms(), 5).simulator;
-    const second = explore(twoRooms(), 5).simulator;
+    const first = explore(twoRooms(), { seed: 5 }).simulator;
+    const second = explore(twoRooms(), { seed: 5 }).simulator;
     expect(second.truePose).toEqual(first.truePose);
     expect(second.time).toBe(first.time);
   });
@@ -48,7 +48,7 @@ describe("mission", () => {
     addWall(building, 52, 52, 2, 16);
     addWall(building, 66, 52, 2, 16);
 
-    const mission = explore(building);
+    const mission = explore(building, { wheelSlip: 0 });
     expect(mission.isFinished).toBe(true);
 
     building.walls.set(before); // erase the box
@@ -56,5 +56,14 @@ describe("mission", () => {
     while (!mission.isFinished && mission.simulator.time < 1200) mission.tick();
     expect(scoreMap(building, mission.robot.map, mission.simulator.truePose).explored).toBeGreaterThan(0.99);
     expect(mission.simulator.crashes).toEqual([]);
+  });
+});
+
+describe("mission with slipping wheels", () => {
+  it("still finishes without crashing, but loses track of its position", () => {
+    const mission = explore(twoRooms(), { wheelSlip: 0.02 });
+    expect(mission.isFinished).toBe(true);
+    expect(mission.simulator.crashes).toEqual([]);
+    expect(mission.positionError).toBeGreaterThan(0.05);
   });
 });

@@ -12,7 +12,7 @@ const scanOf = (building: Building) => scanWithLaser(building, building.robotSta
 
 /** Drives with the reflex but without any map, and returns the simulator afterwards. */
 function drive(building: Building, seed: number, commandAt: (tick: number) => DriveCommand): Simulator {
-  const simulator = new Simulator(building, createRandom(seed));
+  const simulator = new Simulator(building, seed);
   const reflex = new EmergencyStop();
   for (let tick = 0; tick < 200; tick++) {
     const { scan, wheels } = simulator.readSensors();

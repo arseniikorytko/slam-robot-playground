@@ -11,7 +11,7 @@ export interface PositionEstimator {
 
 /**
  * Adds up every wheel movement since the start, like walking with your eyes closed
- * and counting steps. In Stage 1 the wheels are perfect, so the answer is exact.
+ * and counting steps. Every wheel slip adds a small error that never goes away again.
  */
 export class WheelEstimator implements PositionEstimator {
   private pose: Pose;

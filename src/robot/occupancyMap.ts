@@ -19,18 +19,19 @@ const MIN_EDGE_SPACING = 0.04;
 /** The robot's own drawing of the building, made only from laser readings. */
 export class OccupancyMap {
   readonly shape: GridShape;
+  /** How many cells are no longer unknown. */
+  knownCells = 0;
   private readonly scores: Float32Array;
+  private readonly states: CellState[];
 
   constructor(shape: GridShape) {
     this.shape = shape;
     this.scores = new Float32Array(cellCount(shape));
+    this.states = new Array(cellCount(shape)).fill("unknown");
   }
 
   stateOf(index: number): CellState {
-    const score = this.scores[index];
-    if (score >= DECIDED) return "wall";
-    if (score <= -DECIDED) return "free";
-    return "unknown";
+    return this.states[index];
   }
 
   /** What the robot thinks is at this position, in metres. */
@@ -86,5 +87,11 @@ export class OccupancyMap {
   private vote(index: number, amount: number): void {
     const score = this.scores[index] + amount;
     this.scores[index] = Math.max(-SCORE_LIMIT, Math.min(SCORE_LIMIT, score));
+    const isDecided = Math.abs(score) >= DECIDED;
+    if (isDecided && this.states[index] === "unknown") this.knownCells++;
+    // In between, the cell keeps its old state. Once seen, it never becomes unknown again,
+    // or a drifting robot would keep "discovering" places it already knows.
+    if (score >= DECIDED) this.states[index] = "wall";
+    if (score <= -DECIDED) this.states[index] = "free";
   }
 }

@@ -1,10 +1,10 @@
 import type { Point } from "../shared/geometry.ts";
 import { cellAt, cellCenter, cellIndex } from "../shared/grid.ts";
-import type { Mission } from "../sim/mission.ts";
+import type { Mission, MissionOptions } from "../sim/mission.ts";
 import { findReachableFloor, scoreMap } from "../sim/scoring.ts";
 
 /** The results of one run, as readable text. */
-export function describeResults(mission: Mission, seed: number, realSeconds: number): string {
+export function describeResults(mission: Mission, { seed, wheelSlip }: Required<MissionOptions>, realSeconds: number): string {
   const { simulator, robot, isFinished } = mission;
   const { building, crashes, truePose } = simulator;
   const score = scoreMap(building, robot.map, truePose);
@@ -17,12 +17,13 @@ export function describeResults(mission: Mission, seed: number, realSeconds: num
     `  Emergency stops   ${robot.emergencyStops}`,
     `  Simulated time    ${simulator.time.toFixed(1)} s`,
     `  Distance driven   ${simulator.distanceDriven.toFixed(1)} m`,
+    `  Position error    ${mission.positionError.toFixed(2)} m at the end`,
     `  Explored          ${showPercent(score.explored)} of reachable space`,
     `  Map accuracy      ${showPercent(score.accuracy)}`,
   ];
   const [missed] = findMissedFloor(mission);
   if (missed) lines.push(`  Missed floor near ${showPoint(missed)}`);
-  lines.push(`  (seed ${seed}, took ${realSeconds.toFixed(1)} s of real time)`);
+  lines.push(`  (seed ${seed}, slip ${wheelSlip * 100}%, took ${realSeconds.toFixed(1)} s of real time)`);
   return lines.join("\n");
 }
 

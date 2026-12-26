@@ -1,13 +1,17 @@
 import { applyMotion, type Motion, type Point, type Pose } from "../shared/geometry.ts";
-import type { Random } from "../shared/random.ts";
+import { createRandom, type Random } from "../shared/random.ts";
 import { MAX_ACCELERATION, TICK_SECONDS, type DriveCommand, type SensorReadings } from "../shared/robotInterface.ts";
 import { ROBOT_RADIUS } from "../shared/robotBody.ts";
 import { touchesWall, type Building } from "./building.ts";
 import { scanWithLaser } from "./laser.ts";
+import { WheelSensors } from "./wheelSensors.ts";
 
 export interface Crash extends Point {
   time: number;
 }
+
+/** Laser and wheels each get their own random numbers, so changing one doesn't affect the other. */
+const WHEEL_SEED_OFFSET = 1_000_003;
 
 /** The real world: it moves the robot's body, notices crashes and produces sensor readings. */
 export class Simulator {
@@ -18,22 +22,24 @@ export class Simulator {
   time = 0;
   distanceDriven = 0;
 
-  private readonly random: Random;
+  readonly wheels: WheelSensors;
+
+  private readonly laserRandom: Random;
   private speed = 0;
   private lastMotion: Motion = { distance: 0, turn: 0 };
   private isAgainstWall = false;
 
-  constructor(building: Building, random: Random) {
+  constructor(building: Building, seed: number, wheelSlip = 0) {
     this.building = building;
-    this.random = random;
+    this.laserRandom = createRandom(seed);
+    this.wheels = new WheelSensors(wheelSlip, createRandom(seed + WHEEL_SEED_OFFSET));
     this.truePose = { ...building.robotStart };
   }
 
   readSensors(): SensorReadings {
     return {
-      scan: scanWithLaser(this.building, this.truePose, this.random),
-      // Stage 1: perfect wheels. Stage 2 will add wheel slip here.
-      wheels: { ...this.lastMotion },
+      scan: scanWithLaser(this.building, this.truePose, this.laserRandom),
+      wheels: this.wheels.read(this.lastMotion),
     };
   }
 
