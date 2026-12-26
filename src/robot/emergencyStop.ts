@@ -8,6 +8,8 @@ import { MAX_ACCELERATION, TICK_SECONDS, type DriveCommand } from "../shared/rob
  * Measured with 200 wild drives between pillars: 1 cm gave 0 crashes, 0.5 cm gave 25.
  */
 const SAFE_DISTANCE = ROBOT_RADIUS + 0.01;
+/** Slipping wheels report a tiny backward speed while turning on the spot. Real reversing is faster than this. */
+const REVERSING_SPEED = 0.05;
 const MAX_SPEED_CHANGE = MAX_ACCELERATION * TICK_SECONDS;
 
 /**
@@ -28,7 +30,7 @@ export class EmergencyStop {
       return command;
     }
     // Once it stands still, turning is always safe, because the robot is round.
-    const isRolling = Math.abs(currentSpeed) > 0.001;
+    const isRolling = currentSpeed > 0.001 || currentSpeed < -REVERSING_SPEED;
     return { speed: 0, turnRate: isRolling ? this.lastSafeTurnRate : command.turnRate };
   }
 }

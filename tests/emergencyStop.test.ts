@@ -50,6 +50,22 @@ describe("emergency stop", () => {
     expect(canBrakeAfter({ speed: 0, turnRate: 2.5 }, scanOf(building), 0.8)).toBe(false);
   });
 
+  it("also stops for a wall behind the robot when it reverses", () => {
+    const building = emptyBuilding();
+    addWall(building, 75, 50, 2, 20); // 30 cm behind the robot's centre
+    expect(canBrakeAfter({ speed: -0.8, turnRate: 0 }, scanOf(building), -0.8)).toBe(false);
+    expect(canBrakeAfter(FULL_SPEED, scanOf(building), 0.8)).toBe(true);
+  });
+
+  it("isn't fooled by slipping wheels that report a tiny backward speed", () => {
+    const building = emptyBuilding();
+    building.robotStart = { x: 8.09, y: 6, heading: 0 }; // the wall is 1 cm from its body
+    addWall(building, 83, 50, 2, 20);
+    const reflex = new EmergencyStop();
+    reflex.check({ speed: 0, turnRate: -1 }, scanOf(building), 0);
+    expect(reflex.check({ speed: 0.8, turnRate: 2 }, scanOf(building), -0.005)).toEqual({ speed: 0, turnRate: 2 });
+  });
+
   it("prevents a crash at full speed, whatever the noise and without any map", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const building = emptyBuilding();
