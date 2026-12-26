@@ -12,6 +12,7 @@ const MIN_CLEARANCE = ROBOT_RADIUS + 0.02;
 const SHORTCUT_CLEARANCE = MIN_CLEARANCE + 0.01;
 /** Where the robot may stand inside a cell, compared to its middle: up to 4 cm in each direction. */
 const SHIFTS = [-0.04, 0, 0.04];
+const MAX_SHIFT = 0.04 * Math.SQRT2;
 /** Beyond this distance, walls no longer matter to the planner. */
 const COMFORTABLE_CLEARANCE = 0.5;
 /** How strongly the robot prefers the middle of a corridor over hugging a wall. */
@@ -77,6 +78,9 @@ export class DriveSpace {
     if (known !== undefined) return known;
 
     let best: Point | null = null;
+    // Far too close to a wall: a small shift can't help, so don't even measure.
+    if (this.clearance[index] < MIN_CLEARANCE - MAX_SHIFT) return null;
+
     let bestDistance = MIN_CLEARANCE;
     const middle = cellCenter(this.shape, index);
     for (const shiftY of SHIFTS) {

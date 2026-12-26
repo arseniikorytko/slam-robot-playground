@@ -1,5 +1,5 @@
 import { normalizeAngle, relativeTo, type Pose } from "../shared/geometry.ts";
-import { addMatrices, diagonal, invert, multiply, type Matrix3, type Vector3 } from "./matrix3.ts";
+import { diagonal, invert, multiply, type Matrix3, type Vector3 } from "./matrix3.ts";
 
 /** A rubber band between two breadcrumbs: how `to` should look, seen from `from`. */
 export interface Link {
@@ -9,7 +9,9 @@ export interface Link {
   certainty: Matrix3;
 }
 
-const MAX_ROUNDS = 10;
+const MAX_ROUNDS = 5;
+/** Each round only needs a rough answer, because the next round starts from there. */
+const PRECISION = 1e-4;
 /** Stop when no breadcrumb moves more than this, in metres or radians. */
 const GOOD_ENOUGH = 0.0005;
 
@@ -38,11 +40,15 @@ export function stretchOf({ from, to, step }: Link, poses: Pose[]): Vector3 {
   return [actual.x - step.x, actual.y - step.y, normalizeAngle(actual.heading - step.heading)];
 }
 
-/** How a link changes when its two breadcrumbs move. Turning `from` also swings `to` around it. */
+/** One link, prepared for the solver. */
 interface Pull {
-  link: Link;
+  /** Where the moves of its two breadcrumbs begin in the list of all moves. */
+  from: number;
+  to: number;
+  certainty: Matrix3;
   cos: number;
   sin: number;
+  /** Turning `from` also swings `to` around it, by this much. */
   swingX: number;
   swingY: number;
 }
@@ -54,32 +60,27 @@ interface Pull {
  */
 function solveMoves(poses: Pose[], links: Link[]): Float64Array {
   const size = poses.length * 3;
-  const pulls = links.map((link): Pull => {
-    const from = poses[link.from];
-    const cos = Math.cos(from.heading);
-    const sin = Math.sin(from.heading);
-    const dx = poses[link.to].x - from.x;
-    const dy = poses[link.to].y - from.y;
-    return { link, cos, sin, swingX: -sin * dx + cos * dy, swingY: -cos * dx - sin * dy };
-  });
+  const pulls = links.map((link) => preparePull(link, poses));
 
   const remaining = new Float64Array(size);
-  for (const pull of pulls) {
-    const force = multiply(pull.link.certainty, stretchOf(pull.link, poses));
-    addForce(remaining, pull, [-force[0], -force[1], -force[2]]);
-  }
+  pulls.forEach((pull, i) => {
+    const force = multiply(pull.certainty, stretchOf(links[i], poses));
+    addForce(remaining, pull, -force[0], -force[1], -force[2]);
+  });
   holdFirst(remaining);
 
   const shortcuts = invertOwnBlocks(poses.length, pulls);
   const moves = new Float64Array(size);
-  let improved = applyShortcuts(shortcuts, remaining);
-  let direction = improved.slice();
+  const improved = new Float64Array(size);
+  const effect = new Float64Array(size);
+  applyShortcuts(shortcuts, remaining, improved);
+  const direction = improved.slice();
   let progress = dot(remaining, improved);
-  const target = progress * 1e-6;
+  const target = progress * PRECISION;
 
-  for (let i = 0; i < size * 2 && progress > target; i++) {
-    const effect = new Float64Array(size);
-    for (const pull of pulls) addForce(effect, pull, multiply(pull.link.certainty, changeOf(pull, direction)));
+  for (let i = 0; i < size && progress > target; i++) {
+    effect.fill(0);
+    for (const pull of pulls) addEffect(effect, pull, direction);
     holdFirst(effect);
 
     const amount = progress / dot(direction, effect);
@@ -87,7 +88,7 @@ function solveMoves(poses: Pose[], links: Link[]): Float64Array {
       moves[k] += amount * direction[k];
       remaining[k] -= amount * effect[k];
     }
-    improved = applyShortcuts(shortcuts, remaining);
+    applyShortcuts(shortcuts, remaining, improved);
     const nextProgress = dot(remaining, improved);
     const keep = nextProgress / progress;
     for (let k = 0; k < size; k++) direction[k] = improved[k] + keep * direction[k];
@@ -96,60 +97,87 @@ function solveMoves(poses: Pose[], links: Link[]): Float64Array {
   return moves;
 }
 
-/** How the stretch of a link changes when all breadcrumbs make these moves. */
-function changeOf({ link, cos, sin, swingX, swingY }: Pull, moves: Float64Array): Vector3 {
-  const a = link.from * 3;
-  const b = link.to * 3;
-  const dx = moves[b] - moves[a];
-  const dy = moves[b + 1] - moves[a + 1];
-  return [
-    cos * dx + sin * dy + swingX * moves[a + 2],
-    -sin * dx + cos * dy + swingY * moves[a + 2],
-    moves[b + 2] - moves[a + 2],
-  ];
+function preparePull(link: Link, poses: Pose[]): Pull {
+  const from = poses[link.from];
+  const cos = Math.cos(from.heading);
+  const sin = Math.sin(from.heading);
+  const dx = poses[link.to].x - from.x;
+  const dy = poses[link.to].y - from.y;
+  return {
+    from: link.from * 3,
+    to: link.to * 3,
+    certainty: link.certainty,
+    cos,
+    sin,
+    swingX: -sin * dx + cos * dy,
+    swingY: -cos * dx - sin * dy,
+  };
 }
 
-/** The reverse: how a force on the link pushes its two breadcrumbs. */
-function addForce(forces: Float64Array, { link, cos, sin, swingX, swingY }: Pull, [x, y, turn]: Vector3): void {
-  const a = link.from * 3;
-  const b = link.to * 3;
+/**
+ * If all breadcrumbs made these moves, how hard would this link push back?
+ * This runs thousands of times per correction, so it avoids creating any lists.
+ */
+function addEffect(forces: Float64Array, pull: Pull, moves: Float64Array): void {
+  const { from, to, certainty: c, cos, sin, swingX, swingY } = pull;
+  const dx = moves[to] - moves[from];
+  const dy = moves[to + 1] - moves[from + 1];
+  // How much the stretch of the link changes...
+  const x = cos * dx + sin * dy + swingX * moves[from + 2];
+  const y = -sin * dx + cos * dy + swingY * moves[from + 2];
+  const turn = moves[to + 2] - moves[from + 2];
+  // ...and the force that belongs to it.
+  addForce(
+    forces,
+    pull,
+    c[0] * x + c[1] * y + c[2] * turn,
+    c[3] * x + c[4] * y + c[5] * turn,
+    c[6] * x + c[7] * y + c[8] * turn,
+  );
+}
+
+/** A force on the link pushes both of its breadcrumbs, in opposite directions. */
+function addForce(forces: Float64Array, pull: Pull, x: number, y: number, turn: number): void {
+  const { from, to, cos, sin, swingX, swingY } = pull;
   const worldX = cos * x - sin * y;
   const worldY = sin * x + cos * y;
-  forces[a] -= worldX;
-  forces[a + 1] -= worldY;
-  forces[a + 2] += swingX * x + swingY * y - turn;
-  forces[b] += worldX;
-  forces[b + 1] += worldY;
-  forces[b + 2] += turn;
+  forces[from] -= worldX;
+  forces[from + 1] -= worldY;
+  forces[from + 2] += swingX * x + swingY * y - turn;
+  forces[to] += worldX;
+  forces[to + 1] += worldY;
+  forces[to + 2] += turn;
 }
 
 /** Solves each breadcrumb as if it were alone. A rough answer that speeds up the search a lot. */
 function invertOwnBlocks(count: number, pulls: Pull[]): Matrix3[] {
   const blocks = Array.from({ length: count }, () => diagonal(1e-6, 1e-6, 1e-6));
   for (const pull of pulls) {
-    for (const node of [pull.link.from, pull.link.to]) {
-      const block = diagonal(0, 0, 0);
-      for (let column = 0; column < 3; column++) {
-        const move = new Float64Array(6);
-        const small = { ...pull, link: { ...pull.link, from: 0, to: 1 } };
-        const offset = node === pull.link.from ? 0 : 3;
-        move[offset + column] = 1;
-        const force = new Float64Array(6);
-        addForce(force, small, multiply(pull.link.certainty, changeOf(small, move)));
-        for (let row = 0; row < 3; row++) block[row * 3 + column] = force[offset + row];
-      }
-      blocks[node] = addMatrices(blocks[node], block);
+    const alone = { ...pull, from: 0, to: 3 };
+    // Move one breadcrumb of the link a little in each direction, and see how the link pushes back.
+    for (let moved = 0; moved < 6; moved++) {
+      const isFrom = moved < 3;
+      const force = new Float64Array(6);
+      const move = new Float64Array(6);
+      move[moved] = 1;
+      addEffect(force, alone, move);
+      const block = blocks[(isFrom ? pull.from : pull.to) / 3];
+      for (let row = 0; row < 3; row++) block[row * 3 + (moved % 3)] += force[(isFrom ? 0 : 3) + row];
     }
   }
   return blocks.map(invert);
 }
 
-function applyShortcuts(blocks: Matrix3[], values: Float64Array): Float64Array {
-  const result = new Float64Array(values.length);
-  blocks.forEach((block, i) => {
-    result.set(multiply(block, [values[i * 3], values[i * 3 + 1], values[i * 3 + 2]]), i * 3);
-  });
-  return result;
+function applyShortcuts(blocks: Matrix3[], values: Float64Array, result: Float64Array): void {
+  for (let i = 0; i < blocks.length; i++) {
+    const m = blocks[i];
+    const x = values[i * 3];
+    const y = values[i * 3 + 1];
+    const turn = values[i * 3 + 2];
+    result[i * 3] = m[0] * x + m[1] * y + m[2] * turn;
+    result[i * 3 + 1] = m[3] * x + m[4] * y + m[5] * turn;
+    result[i * 3 + 2] = m[6] * x + m[7] * y + m[8] * turn;
+  }
 }
 
 function holdFirst(values: Float64Array): void {

@@ -21,12 +21,15 @@ export class ScanOutline {
   readonly distances: number[];
   /** Per beam: where it hit a wall, or null if it hit nothing. */
   readonly points: (OutlinePoint | null)[];
+  /** How many beams hit a wall. */
+  readonly hitCount: number;
 
   constructor(scan: LaserScan) {
     this.distances = scan.beams.map((beam) => beam.distance);
     this.points = scan.beams.map(({ angle, distance, hit }) =>
       hit ? { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, normal: null } : null,
     );
+    this.hitCount = this.points.filter((point) => point !== null).length;
     this.points.forEach((point, beam) => {
       if (point) point.normal = this.findNormal(point, beam);
     });

@@ -40,9 +40,12 @@ const FINAL_PAIR_DISTANCE = 0.06;
 const POINT_ERROR = 0.02;
 /** A direction with less than this share of the support of the best direction is ignored. */
 const WEAK_DIRECTION = 0.02;
-/** At least this many beams must agree, and this share of all beams that can be compared. */
-const PROOF = { beams: 45, share: 0.88 };
-const PROOF_WITH_WHEELS = { beams: 25, share: 0.75 };
+/**
+ * At least this many beams must agree, and this share of all beams that can be compared.
+ * Both scans must also overlap: a small piece of similar wall proves nothing.
+ */
+const PROOF = { beams: 60, share: 0.9, overlap: 0.4 };
+const PROOF_WITH_WHEELS = { beams: 25, share: 0.75, overlap: 0 };
 /** How many (squared) times the expected error two positions must be apart to count as different. */
 const DIFFERENT = 50;
 
@@ -55,7 +58,7 @@ export function matchScans(
   expectation: Expectation | null = null,
 ): Match | null {
   // The wheels already tell us roughly where to look, so then we need less proof.
-  const { beams, share } = expectation ? PROOF_WITH_WHEELS : PROOF;
+  const { beams, share, overlap } = expectation ? PROOF_WITH_WHEELS : PROOF;
   const fits: { match: Match; agreement: number }[] = [];
   for (const start of findPromisingGuesses(first, second, guess, area)) {
     const match = refine(first, second, start, expectation);
@@ -63,6 +66,7 @@ export function matchScans(
     const there = compareScans(first, second, match.step, 0.06, 1);
     const back = compareScans(second, first, relativeTo(match.step, { x: 0, y: 0, heading: 0 }), 0.06, 1);
     if (Math.min(there.agreeing, back.agreeing) < beams) continue;
+    if (Math.min(there.agreeing / second.hitCount, back.agreeing / first.hitCount) < overlap) continue;
     const agreement = Math.min(shareOf(there), shareOf(back));
     const isInArea = Math.hypot(match.step.x - guess.x, match.step.y - guess.y) <= area.distance + SEARCH_STEP;
     if (isInArea && agreement > share) fits.push({ match, agreement });
@@ -156,7 +160,8 @@ function findPromisingGuesses(first: ScanOutline, second: ScanOutline, guess: Po
   // Neighbours lead to the same result, so pick guesses that are really different.
   const chosen: Pose[] = [];
   for (const { step, score } of options) {
-    if (chosen.length === GUESSES_TO_REFINE || score < options[0].score * WORTH_REFINING) break;
+    if (chosen.length === GUESSES_TO_REFINE) break;
+    if (chosen.length > 0 && score < options[0].score * WORTH_REFINING) break;
     const isNew = chosen.every((other) => Math.hypot(other.x - step.x, other.y - step.y) > 1.5 * SEARCH_STEP);
     if (isNew) chosen.push(step);
   }

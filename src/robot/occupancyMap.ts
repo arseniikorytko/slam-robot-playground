@@ -90,6 +90,16 @@ export class OccupancyMap {
     this.touchedCount = 0;
   }
 
+  /** Copies free floor from an older map, wherever this map doesn't know anything yet. */
+  keepFreeCellsOf(older: OccupancyMap): void {
+    this.states.forEach((state, index) => {
+      if (state !== "unknown" || older.states[index] !== "free") return;
+      this.states[index] = "free";
+      this.scores[index] = older.scores[index];
+      this.knownCells++;
+    });
+  }
+
   /** Which cells did this beam pass through, and which one did it hit? */
   private readBeam(pose: Pose, { angle, distance, hit }: LaserBeam, shiftRate: number): void {
     const { cells, edges } = this;

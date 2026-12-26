@@ -57,6 +57,20 @@ metres away from where it thinks it is, and it draws every new wall in the wrong
 - **Show the real walls** puts the real building on top of the robot's map.
 - **Wheel slip** makes it better or worse. Use the slider or type a number from 0 to 10; 0 gives a perfect map.
 
+## How the robot fixes its map
+
+1. **Breadcrumbs.** Every half metre it saves where it thinks it is and what its laser sees.
+2. **Comparing scans.** It lays each scan over the previous one, like two pieces of
+   tracing paper, to measure how far it really moved.
+3. **Recognizing places.** When it comes back to an old place, it compares scans again.
+   Unclear matches are refused, because one wrong match can ruin the whole map.
+4. **Straightening the path.** Imagine rubber bands between the breadcrumbs. A recognized
+   place adds a new band, and all breadcrumbs move until the bands are relaxed.
+   Then the robot draws its map again.
+
+This is called graph SLAM: scan matching, loop closure and pose graph optimization.
+Switch off **Self-correction** on the page to see what happens without it.
+
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
 ## Run it without a browser

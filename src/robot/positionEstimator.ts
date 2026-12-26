@@ -17,6 +17,8 @@ export interface PositionEstimator {
   readonly recognized: readonly Link[];
   /** Goes up whenever old breadcrumbs have moved, so the map must be redrawn. */
   readonly corrections: number;
+  /** How far the last correction moved a breadcrumb at most, in metres. */
+  readonly correctionSize: number;
 }
 
 /**
@@ -27,6 +29,7 @@ export class WheelEstimator implements PositionEstimator {
   readonly breadcrumbs = [];
   readonly recognized = [];
   readonly corrections = 0;
+  readonly correctionSize = 0;
   private pose: Pose;
 
   constructor(start: Pose) {

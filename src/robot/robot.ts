@@ -30,8 +30,19 @@ const MAX_FRUITLESS_GOALS = 60;
 const FRUITLESS_CELLS = 10;
 /** A breadcrumb stands for all the scans around it, so it counts this many times. */
 const VOTES_PER_BREADCRUMB = 5;
+/** How many breadcrumbs the robot adds to a new map in one tick. */
+const BREADCRUMBS_PER_TICK = 40;
+/** Corrections below this many metres are less than one cell, so most of the old map still fits. */
+const SMALL_CORRECTION = 0.08;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
 const PATIENCE_WHEN_BLOCKED = 0.5;
+
+/** A map that is being drawn again, a few breadcrumbs per tick. */
+interface NewMap {
+  map: OccupancyMap;
+  crumbsDrawn: number;
+  isSmallCorrection: boolean;
+}
 
 /**
  * The robot's brain. Twenty times per second it senses, thinks and acts.
@@ -47,6 +58,8 @@ export class Robot {
   emergencyStops = 0;
 
   private correctionsOnMap = 0;
+  /** While set, the robot is drawing a new map from its corrected breadcrumbs. */
+  private newMap: NewMap | null = null;
   private readonly ignoredFrontiers = new Set<number>();
   private space: DriveSpace;
   private ticks = 0;
@@ -73,7 +86,8 @@ export class Robot {
   think(readings: SensorReadings): DriveCommand {
     this.ticks++;
     this.pose = this.estimator.update(readings);
-    if (this.estimator.corrections > this.correctionsOnMap) this.redrawMap(readings);
+    if (this.estimator.corrections > this.correctionsOnMap && !this.newMap) this.startNewMap();
+    if (this.newMap && !this.continueNewMap(this.newMap, readings)) return STAND_STILL;
     this.map.addScan(this.pose, readings.scan);
 
     if (this.status === "finished" || this.ticks < LOOK_AROUND_TICKS) return STAND_STILL;
@@ -94,18 +108,42 @@ export class Robot {
   }
 
   /** The robot now knows better where it was, so it draws the whole map again. */
-  private redrawMap({ scan }: SensorReadings): void {
-    const knownCells = this.map.knownCells;
-    this.map = new OccupancyMap(this.map.shape);
-    for (const crumb of this.estimator.breadcrumbs) this.map.addScan(crumb.pose, crumb.scan, VOTES_PER_BREADCRUMB);
-    this.map.addScan(this.pose, scan, VOTES_PER_BREADCRUMB);
-
-    // Everything the robot remembers about cells has moved too.
-    this.knownCellsAtLastGoal += this.map.knownCells - knownCells;
+  private startNewMap(): void {
+    this.newMap = {
+      map: new OccupancyMap(this.map.shape),
+      crumbsDrawn: 0,
+      isSmallCorrection: this.estimator.correctionSize < SMALL_CORRECTION,
+    };
     this.correctionsOnMap = this.estimator.corrections;
-    this.ignoredFrontiers.clear();
+  }
+
+  /**
+   * Draws a part of the new map. The robot stands still until it is done, because its old
+   * map no longer fits. Doing it all in one tick would freeze the website for a moment.
+   */
+  private continueNewMap(job: NewMap, { scan }: SensorReadings): boolean {
+    const { breadcrumbs } = this.estimator;
+    const end = Math.min(job.crumbsDrawn + BREADCRUMBS_PER_TICK, breadcrumbs.length);
+    for (; job.crumbsDrawn < end; job.crumbsDrawn++) {
+      const crumb = breadcrumbs[job.crumbsDrawn];
+      job.map.addScan(crumb.pose, crumb.scan, VOTES_PER_BREADCRUMB);
+    }
+    if (job.crumbsDrawn < breadcrumbs.length) return false;
+
+    job.map.addScan(this.pose, scan, VOTES_PER_BREADCRUMB);
+    if (job.isSmallCorrection) {
+      // Breadcrumbs miss a few spots that were only seen in between. Don't go back for those.
+      job.map.keepFreeCellsOf(this.map);
+    } else {
+      // Everything the robot remembers about cells has moved.
+      this.ignoredFrontiers.clear();
+    }
+    this.knownCellsAtLastGoal += job.map.knownCells - this.map.knownCells;
     this.escapePath = null;
+    this.map = job.map;
+    this.newMap = null;
     if (this.status === "exploring") this.plan();
+    return true;
   }
 
   private applyReflex(command: DriveCommand, { scan, wheels }: SensorReadings): DriveCommand {

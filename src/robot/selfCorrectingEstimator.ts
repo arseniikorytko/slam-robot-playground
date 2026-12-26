@@ -11,13 +11,15 @@ import { ScanOutline } from "./scanOutline.ts";
 const CRUMB_DISTANCE = 0.5;
 const CRUMB_TURN = 0.5;
 /** Between two breadcrumbs the wheels can only be this wrong. */
-const STEP_AREA = { distance: 0.12, angle: 0.18 };
+const STEP_AREA = { distance: 0.12, angle: 0.35 };
 
 /** The newest breadcrumbs are no "old place": the robot was there a moment ago. */
 const RECENT_CRUMBS = 8;
 /** Scans taken further apart than this show too little of the same walls. */
 const VIEW_DISTANCE = 1.5;
 const MAX_PLACES_TO_COMPARE = 3;
+/** Recognizing a place teaches nothing if the robot is already this sure about it, in metres. */
+const MIN_DOUBT = 0.03;
 /** Always search at least this far around the guess, and never further than the maximum. */
 const MIN_SEARCH = 0.1;
 const MAX_SEARCH = 1.5;
@@ -46,6 +48,7 @@ interface Place extends Breadcrumb {
  */
 export class SelfCorrectingEstimator implements PositionEstimator {
   corrections = 0;
+  correctionSize = 0;
   recognized: Link[] = [];
 
   private places: Place[] = [];
@@ -112,9 +115,14 @@ export class SelfCorrectingEstimator implements PositionEstimator {
     const uncertainties = this.uncertaintiesFrom(newest);
 
     let isStretched = false;
-    for (const index of this.placesNear(here.pose, newest - RECENT_CRUMBS)) {
+    const searchDistance = (index: number) => Math.min(MAX_SEARCH, MIN_SEARCH + 2 * uncertainties[index]);
+    const isUseful = (index: number) =>
+      index < newest - RECENT_CRUMBS &&
+      uncertainties[index] > MIN_DOUBT &&
+      canSee(this.places[index], here.pose, searchDistance(index));
+    for (const index of this.placesNear(here.pose, isUseful)) {
       const old = this.places[index];
-      const distance = Math.min(MAX_SEARCH, MIN_SEARCH + 2 * uncertainties[index]);
+      const distance = searchDistance(index);
       const guess = relativeTo(old.pose, here.pose);
       const match = matchScans(old.outline, here.outline, guess, { distance, angle: SEARCH_ANGLE });
       if (!match) continue;
@@ -155,12 +163,12 @@ export class SelfCorrectingEstimator implements PositionEstimator {
     return variances.map(Math.sqrt);
   }
 
-  /** The closest breadcrumbs before `end`, leaving out direct neighbours of ones already chosen. */
-  private placesNear(pose: Pose, end: number): number[] {
+  /** The closest useful breadcrumbs, leaving out direct neighbours of ones already chosen. */
+  private placesNear(pose: Pose, isUseful: (index: number) => boolean): number[] {
     const nearby: { index: number; distance: number }[] = [];
-    for (let index = 0; index < end; index++) {
+    for (let index = 0; index < this.places.length; index++) {
       const distance = distanceBetween(this.places[index].pose, pose);
-      if (distance < VIEW_DISTANCE) nearby.push({ index, distance });
+      if (distance < VIEW_DISTANCE && isUseful(index)) nearby.push({ index, distance });
     }
     nearby.sort((a, b) => a.distance - b.distance);
 
@@ -172,29 +180,44 @@ export class SelfCorrectingEstimator implements PositionEstimator {
     return chosen;
   }
 
+  /** The recognized place that fits worst, if it is far enough off to be a mistake. */
+  private findContradiction(poses: Pose[]): Link | null {
+    let worst: Link | null = null;
+    let largest = CONTRADICTION;
+    for (const link of this.recognized) {
+      const [dx, dy] = stretchOf(link, poses);
+      if (Math.hypot(dx, dy) < largest) continue;
+      worst = link;
+      largest = Math.hypot(dx, dy);
+    }
+    return worst;
+  }
+
   private straightenPath(): void {
     const before = this.places.map((place) => place.pose);
     let poses = relaxLinks(before, [...this.steps, ...this.recognized]);
-    const believable = this.recognized.filter((link) => {
-      const [dx, dy] = stretchOf(link, poses);
-      return Math.hypot(dx, dy) < CONTRADICTION;
-    });
-    if (believable.length < this.recognized.length) {
-      this.recognized = believable;
-      poses = relaxLinks(before, [...this.steps, ...believable]);
+    // One wrong link also stretches good ones, so only remove the worst and look again.
+    for (let worst = this.findContradiction(poses); worst; worst = this.findContradiction(poses)) {
+      this.recognized = this.recognized.filter((link) => link !== worst);
+      poses = relaxLinks(before, [...this.steps, ...this.recognized]);
     }
     this.places.forEach((place, i) => (place.pose = poses[i]));
 
-    const isNoticeable = poses.some((pose, i) => {
-      const before = this.posesOnMap[i];
-      const turn = Math.abs(relativeTo(before, pose).heading);
-      return distanceBetween(before, pose) > NOTICEABLE_MOVE || turn > NOTICEABLE_TURN;
-    });
-    if (isNoticeable) {
+    const moves = poses.map((pose, i) => distanceBetween(pose, this.posesOnMap[i]));
+    const turns = poses.map((pose, i) => Math.abs(relativeTo(pose, this.posesOnMap[i]).heading));
+    const largestMove = Math.max(...moves);
+    if (largestMove > NOTICEABLE_MOVE || Math.max(...turns) > NOTICEABLE_TURN) {
+      this.correctionSize = largestMove;
       this.posesOnMap = poses;
       this.corrections++;
     }
   }
+}
+
+/** Could the laser at an old place see this position? If a wall was in between, the views don't match anyway. */
+function canSee({ pose, outline }: Place, position: Pose, tolerance: number): boolean {
+  const { x, y } = relativeTo(pose, position);
+  return Math.hypot(x, y) < outline.distances[outline.beamTowards(Math.atan2(y, x))] + tolerance;
 }
 
 /**

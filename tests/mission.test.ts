@@ -90,6 +90,7 @@ describe("mission with slipping wheels", () => {
       breadcrumbs: [],
       recognized: [],
       corrections: 0,
+      correctionSize: 0,
     };
     const robot = new Robot(building.shape, building.robotStart, veryLost);
     for (let tick = 0; tick < 200; tick++) simulator.move(robot.think(simulator.readSensors()));
