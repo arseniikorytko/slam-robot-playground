@@ -151,9 +151,23 @@ button:disabled {
   color: var(--muted);
 }
 
-.slider input {
+.slider input[type="range"] {
   width: 90px;
   accent-color: var(--accent);
+}
+
+.slider input[type="number"] {
+  width: 56px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.slider input:invalid {
+  border-color: #ff6b81;
 }
 
 .slider output {

@@ -83,16 +83,30 @@ function applySpeed(): void {
 speedSlider.addEventListener("input", applySpeed);
 applySpeed();
 
+// The slider covers the useful range. The number box also accepts exact and extreme values.
 const slipSlider = element<HTMLInputElement>("slip");
-slipSlider.valueAsNumber = DEFAULT_WHEEL_SLIP * 100;
+const slipNumber = element<HTMLInputElement>("slip-number");
+let slipPercent = DEFAULT_WHEEL_SLIP * 100;
 
-function applySlip(): void {
-  const percent = slipSlider.valueAsNumber;
+function applySlip(percent: number): void {
+  slipPercent = percent;
+  slipSlider.valueAsNumber = percent;
   player.setWheelSlip(percent / 100);
-  element("slip-label").textContent = percent === 0 ? "off" : `${percent}%`;
 }
-slipSlider.addEventListener("input", applySlip);
-applySlip();
+
+slipSlider.addEventListener("input", () => {
+  applySlip(slipSlider.valueAsNumber);
+  slipNumber.valueAsNumber = slipPercent;
+});
+slipNumber.addEventListener("input", () => {
+  const isUsable = slipNumber.value !== "" && slipNumber.validity.valid;
+  if (isUsable) applySlip(slipNumber.valueAsNumber);
+});
+// After typing something unusable, go back to the slip that is really in use.
+slipNumber.addEventListener("change", () => (slipNumber.valueAsNumber = slipPercent));
+
+applySlip(slipPercent);
+slipNumber.valueAsNumber = slipPercent;
 
 const compareCheckbox = element<HTMLInputElement>("compare");
 

@@ -53,11 +53,11 @@
             <button id="start" class="primary">Start</button>
             <button id="reset">Reset</button>
           </div>
-          <label class="slider" title="How badly the wheels slip. The robot counts its wheel turns to know where it is.">
-            Wheel slip
-            <input id="slip" type="range" min="0" max="2" step="0.25" />
-            <output id="slip-label" for="slip"></output>
-          </label>
+          <div class="slider" title="How badly the wheels slip. The robot counts its wheel turns to know where it is.">
+            <label for="slip">Wheel slip</label>
+            <input id="slip" type="range" min="0" max="2" step="0.05" />
+            <span><input id="slip-number" type="number" min="0" max="10" step="any" aria-label="Wheel slip in percent" /> %</span>
+          </div>
           <label class="slider">
             Speed
             <input id="speed" type="range" min="0" max="5" step="1" value="2" />

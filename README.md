@@ -55,7 +55,7 @@ metres away from where it thinks it is, and it draws every new wall in the wrong
 
 - The dashed **ghost** in the left panel shows where the robot *thinks* it is.
 - **Show the real walls** puts the real building on top of the robot's map.
-- The **Wheel slip** slider makes it better or worse. Turn it off to see a perfect map.
+- **Wheel slip** makes it better or worse. Use the slider or type a number from 0 to 10; 0 gives a perfect map.
 
 Even when it is lost, the robot shouldn't crash: its emergency stop trusts only the live laser.
 
