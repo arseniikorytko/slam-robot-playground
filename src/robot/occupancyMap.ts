@@ -1,5 +1,5 @@
 import type { Point, Pose } from "../shared/geometry.ts";
-import { cellAt, cellCount, cellIndex, isInside, type GridShape } from "../shared/grid.ts";
+import { cellAt, cellCount, cellIndex, distanceToCell, isInside, type GridShape } from "../shared/grid.ts";
 import type { LaserBeam, LaserScan } from "../shared/laserScan.ts";
 import { walkRay } from "../shared/raycast.ts";
 
@@ -13,6 +13,13 @@ const WALL_VOTE = 0.9;
 const SCORE_LIMIT = 4;
 const DECIDED = 0.6;
 
+/**
+ * One hit outweighs this many beams passing by. Otherwise thin pillars disappear
+ * from the map when they lie across two cells.
+ */
+const HIT_WEIGHT = 3;
+/** How much one beam changes what the map knows about a wall's exact place. */
+const SHIFT_RATE = 0.05;
 /** If the beam crosses two cell edges this close together, we can't tell which cell it hit. */
 const MIN_EDGE_SPACING = 0.04;
 
@@ -23,11 +30,19 @@ export class OccupancyMap {
   knownCells = 0;
   private readonly scores: Float32Array;
   private readonly states: CellState[];
+  /**
+   * Real walls don't line up with the grid once the robot has drifted. This is how far
+   * each wall cell must be moved to match the laser hits, in metres.
+   */
+  private readonly shiftX: Float32Array;
+  private readonly shiftY: Float32Array;
 
   constructor(shape: GridShape) {
     this.shape = shape;
     this.scores = new Float32Array(cellCount(shape));
     this.states = new Array(cellCount(shape)).fill("unknown");
+    this.shiftX = new Float32Array(cellCount(shape));
+    this.shiftY = new Float32Array(cellCount(shape));
   }
 
   stateOf(index: number): CellState {
@@ -40,16 +55,22 @@ export class OccupancyMap {
     return isInside(this.shape, column, row) ? this.stateOf(cellIndex(this.shape, column, row)) : "unknown";
   }
 
+  /** Distance from a point to a wall cell, measured to where the laser really hit it. */
+  distanceToWallCell(column: number, row: number, x: number, y: number): number {
+    const index = cellIndex(this.shape, column, row);
+    return distanceToCell(this.shape, column, row, x - this.shiftX[index], y - this.shiftY[index]);
+  }
+
   /** Adds one laser scan, taken from the place where the robot believes it is. */
   addScan(pose: Pose, scan: LaserScan): void {
-    // Per cell: how many beams hit it, minus how many passed through it.
+    // Per cell: beams that hit it (counted extra) minus beams that passed through it.
     const balance = new Map<number, number>();
     const count = (index: number, amount: number) => balance.set(index, (balance.get(index) ?? 0) + amount);
 
     for (const beam of scan.beams) {
       const { freeCells, wallCell } = this.readBeam(pose, beam);
       for (const index of freeCells) count(index, -1);
-      if (wallCell !== null) count(wallCell, 1);
+      if (wallCell !== null) count(wallCell, HIT_WEIGHT);
     }
 
     // Each cell gets one vote per scan, decided by the majority of its beams.
@@ -79,9 +100,18 @@ export class OccupancyMap {
     const isClear =
       edges[hit] - (edges[hit - 1] ?? -Infinity) >= MIN_EDGE_SPACING &&
       (edges[hit + 1] ?? Infinity) - edges[hit] >= MIN_EDGE_SPACING;
-    if (isClear) return { freeCells: cells.slice(0, hit), wallCell: cells[hit] };
+    if (isClear) {
+      this.updateShift(cells[hit], pose.heading + beam.angle, beam.distance - edges[hit]);
+      return { freeCells: cells.slice(0, hit), wallCell: cells[hit] };
+    }
     const certain = cells.filter((_, i) => (edges[i + 1] ?? Infinity) <= beam.distance - MIN_EDGE_SPACING);
     return { freeCells: certain, wallCell: null };
+  }
+
+  /** Slowly moves the cell towards the measured hit, so noise averages out. */
+  private updateShift(index: number, angle: number, distance: number): void {
+    this.shiftX[index] += (Math.cos(angle) * distance - this.shiftX[index]) * SHIFT_RATE;
+    this.shiftY[index] += (Math.sin(angle) * distance - this.shiftY[index]) * SHIFT_RATE;
   }
 
   private vote(index: number, amount: number): void {

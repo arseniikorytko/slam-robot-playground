@@ -24,7 +24,7 @@ const PATIENCE_WHEN_STUCK = 4;
 /** One failed plan can be bad luck. Only finish after finding nothing for this long. */
 const PATIENCE_BEFORE_FINISHING = 2;
 /** Finish after this many goals in a row that showed almost nothing new. A lost robot could go on forever. */
-const MAX_FRUITLESS_GOALS = 20;
+const MAX_FRUITLESS_GOALS = 60;
 /** Fewer newly seen cells than this count as "almost nothing". */
 const FRUITLESS_CELLS = 10;
 /** When the reflex blocks the way for this long, move to the roomiest spot nearby and retry. */
